@@ -14,9 +14,7 @@
 ## Dashboard
 
 * [Qué muestra el dashboard](dashboard/README.md)
-* [Páginas](dashboard/paginas.md)
-* [Indicadores y reglas de cálculo](dashboard/indicadores.md)
-* [Evidencias del dashboard](dashboard/evidencias.md)
+* [Indicadores, reglas y lectura al corte](dashboard/indicadores.md)
 
 ## Conjunto
 

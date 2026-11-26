@@ -57,10 +57,9 @@ Tarea "Cargar documentación del flujo automatizado y dashboard de Gobierno de T
 |---|---|
 | Inicio, ISO/IEC 38500:2024 en una página, cómo se conectan, fuentes y límites | Lista |
 | Flujo automatizado (5 páginas, con capturas de la ejecución) | Lista |
-| Dashboard: qué muestra, páginas, indicadores y reglas | Lista, tomada del plan del dashboard; las cifras se confirman con el informe terminado |
-| Dashboard: evidencias | Pendiente: capturas de las páginas 1 a 5, hoja de vida de KPI-05 y enlace al video |
+| Dashboard (2 páginas): las tres páginas del informe con sus capturas reales, la hoja de vida, cómo se usa, los 18 indicadores, las reglas y la lectura al corte con las cifras del archivo de control | Lista (17 de noviembre de 2026). Sin captura de la hoja de vida ni video: no hay Power BI en el equipo y la hoja de vida se muestra en vivo |
 
-Para importar: crear un espacio en GitBook y, en la primera página vacía, importar un ZIP con el contenido de `docs/gitbook/` (sin `.gitbook.yaml`). GitBook acepta hasta 20 archivos por importación, imágenes incluidas; hoy son 19. Las 6 capturas del dashboard se agregan después en el editor de GitBook o con una segunda importación de la página de evidencias.
+Para importar: crear un espacio en GitBook y, en la primera página vacía, importar un ZIP con el contenido de `docs/gitbook/` (sin `.gitbook.yaml`). GitBook acepta hasta 20 archivos por importación, imágenes incluidas; son exactamente 20 (12 páginas y 8 imágenes). Si se agrega una página o una imagen, hay que unir páginas o hacer una segunda importación.
 
 ## Cuarta actividad: diagnósticos de sensibilización gerencial y de control en TI (COBIT 2019)
 

@@ -31,7 +31,7 @@ La ISO/IEC 38500:2024 organiza el gobierno de TI en cuatro tareas: **involucrar 
 
 | Tarea | Flujo automatizado | Dashboard |
 |---|---|---|
-| Evaluar | Compara cada célula con las metas y le asigna un estado | Página 1 (resumen por principio) y página 5 (gobierno de IA) |
-| Dirigir | Avisa a los líderes y pide la decisión del Comité | Página 2 (portafolio y riesgos) |
-| Monitorear | Guarda el historial y la bitácora de decisiones cada mes | Páginas 3 y 4 (TI y gobierno de datos) |
-| Involucrar a las partes interesadas | Manda el informe mensual al Comité | Indicadores de titulares de datos y de informe a clientes |
+| Evaluar | Compara cada célula con las metas y le asigna un estado | Página Resumen: cumplimiento de los 18 indicadores y decisiones del Comité |
+| Dirigir | Avisa a los líderes y pide la decisión del Comité | Página Portafolio: proyectos atrasados y riesgos al corte |
+| Monitorear | Guarda el historial y la bitácora de decisiones cada mes | Página Operación: vulnerabilidades, IA y titulares de datos, por célula y por mes |
+| Involucrar a las partes interesadas | Manda el informe mensual al Comité | Indicadores de atención a titulares de datos y de informe SOC 2 a clientes |
