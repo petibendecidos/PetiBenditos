@@ -9,54 +9,99 @@
 
   // Configure Chart.js for crisp dark executive readability
   if (window.Chart) {
-    Chart.defaults.color = "#cbd5e1";
-    Chart.defaults.borderColor = "rgba(148, 163, 184, 0.15)";
-    Chart.defaults.plugins.tooltip.backgroundColor = "#0b1120";
-    Chart.defaults.plugins.tooltip.titleColor = "#f8fafc";
-    Chart.defaults.plugins.tooltip.bodyColor = "#e2e8f0";
-    Chart.defaults.plugins.tooltip.borderColor = "#324873";
+    Chart.defaults.color = "#a4afb8";
+    Chart.defaults.font.family = 'Inter, "Segoe UI", sans-serif';
+    Chart.defaults.font.size = 11;
+    Chart.defaults.locale = "es-CO";
+    Chart.defaults.animation = false;
+    Chart.defaults.borderColor = "rgba(164, 175, 184, 0.10)";
+    Chart.defaults.plugins.legend.labels.padding = 16;
+    Chart.defaults.plugins.legend.labels.boxHeight = 8;
+    Chart.defaults.plugins.legend.labels.color = "#cbd2d8";
+    Chart.defaults.plugins.tooltip.backgroundColor = "#11171b";
+    Chart.defaults.plugins.tooltip.titleColor = "#edf1f3";
+    Chart.defaults.plugins.tooltip.bodyColor = "#cbd2d8";
+    Chart.defaults.plugins.tooltip.borderColor = "#45515b";
     Chart.defaults.plugins.tooltip.borderWidth = 1;
-    Chart.defaults.plugins.tooltip.padding = 10;
+    Chart.defaults.plugins.tooltip.padding = 12;
+    Chart.defaults.plugins.tooltip.displayColors = false;
+    Chart.defaults.plugins.tooltip.titleMarginBottom = 8;
+    Chart.defaults.plugins.tooltip.callbacks.title = (items) => wrapLabel(items[0]?.label || "", window.innerWidth < 600 ? 32 : 70);
+    Chart.defaults.plugins.tooltip.callbacks.label = formatChartTooltip;
+    Chart.register({
+      id: "executiveReadability",
+      beforeInit(chart) {
+        const id = chart.canvas.id;
+        const mobile = window.matchMedia("(max-width: 600px)").matches;
+        const options = chart.config.options;
+        // El filtrado espera a que Chart.js termine de procesar el clic.
+        const handleClick = options.onClick;
+        if (handleClick) options.onClick = (event, elements) => {
+          queueMicrotask(() => {
+            if (chart.ctx && chart.canvas?.isConnected) handleClick.call(chart, event, elements, chart);
+          });
+        };
+        const horizontal = options.indexAxis === "y";
+        if (horizontal && options.scales?.y) {
+          options.scales.y.ticks = {
+            ...options.scales.y.ticks,
+            autoSkip: false,
+            callback(value) {
+              const label = this.getLabelForValue(value);
+              if (id === "chart-kpi-cumplimiento" && mobile) return label.split(" · ")[0];
+              return wrapLabel(label, mobile ? 18 : 30);
+            },
+          };
+        }
+        if (id === "chart-kpi-cumplimiento") {
+          chart.canvas.parentElement.style.height = `${Math.max(280, chart.data.labels.length * (mobile ? 29 : 43) + 55)}px`;
+        }
+        if (id === "chart-ia-tipo") options.plugins.legend.position = "bottom";
+        if (id === "chart-simulador") {
+          options.indexAxis = "y";
+          options.scales = {
+            x: { min: 0, max: 100, ticks: { callback: (v) => `${fmtNum(v, 0)} %` } },
+            y: { grid: { display: false }, ticks: { callback(value) { return wrapLabel(this.getLabelForValue(value), mobile ? 16 : 24); } } },
+          };
+        }
+        if (chart.config.type === "bar") Chart.defaults.datasets.bar.maxBarThickness = 24;
+      },
+    });
   }
 
   const STORAGE_KEY = "petibenditos_cio_decisions_v1";
 
   const COLORS = {
-    brand: "#38bdf8",
-    brandStrong: "#0ea5e9",
-    brandSoft: "rgba(56, 189, 248, 0.18)",
-    indigo: "#818cf8",
-    ok: "#4ade80",
-    warn: "#fbbf24",
-    bad: "#f87171",
+    brand: "#8bc9bd",
+    brandStrong: "#649f93",
+    brandSoft: "rgba(139, 201, 189, 0.10)",
+    indigo: "#969dbd",
+    ok: "#91c8a7",
+    warn: "#d8b477",
+    bad: "#df9693",
     neutral: "#94a3b8",
     slateSoft: "#475569",
   };
 
   const VIEW_META = {
     "panel-resumen": {
-      title: "1. Resumen Ejecutivo CIO / CTO",
-      subtitle: "Consolidado de TI, Datos e IA. Filtra por Mes, Célula, Dominio o Estado y haz clic en cualquier barra para ver su hoja de vida.",
+      title: "Resumen ejecutivo",
       ctxId: "ctx-filters-resumen",
     },
     "panel-ti": {
-      title: "2. Gobierno de TI (PETI + COBIT 2019 + Seguridad)",
-      subtitle: "Seguimiento del portafolio PETI, brechas de capacidad COBIT y tiempos de remediación de vulnerabilidades.",
+      title: "Gobierno de TI",
       ctxId: "ctx-filters-ti",
     },
     "panel-datos": {
-      title: "3. Gobierno de Datos (DAMA-DMBOK2 + Ley 1581)",
-      subtitle: "Series mensuales/trimestrales de privacidad (DAT-01 a DAT-03), diagnóstico DMMA de 11 áreas (0,83 → 2,63) y hoja de ruta en 3 olas.",
+      title: "Gobierno de Datos",
       ctxId: "ctx-filters-datos",
     },
     "panel-ia": {
-      title: "4. Gobierno de IA (ISO/IEC 42001 + NIST AI RMF)",
-      subtitle: "Embudo de control sobre los 50 sistemas de IA identificados, evaluación de riesgos y cumplimiento de supervisión humana.",
+      title: "Gobierno de IA",
       ctxId: "ctx-filters-ia",
     },
     "panel-decisiones": {
-      title: "5. Centro de Decisiones y Simulador CIO / CTO",
-      subtitle: "Simula palancas estratégicas respaldadas por los análisis de sensibilidad del repositorio y registra actas ejecutivas.",
+      title: "Decisiones y simulador",
       ctxId: "ctx-filters-decisiones",
     },
   };
@@ -81,9 +126,11 @@
 
   const charts = {};
   let dialogCharts = [];
+  let simulatorExportRows = [];
+  let exportSelection = [];
+  let exportToastTimer;
 
   const fechaByMes = new Map(D.dim_fecha.map((f) => [f.mes, f]));
-  const celulaById = new Map(D.dim_celula.map((c) => [c.id_celula, c]));
   const tareaById = new Map(D.dim_tarea.map((t) => [t.id_tarea, t]));
   const principioBySec = new Map(D.dim_principio.map((p) => [p.seccion, p]));
   const indById = new Map(D.dim_indicador.map((i) => [i.id_indicador, i]));
@@ -102,6 +149,114 @@
   function fmtNum(val, dec = 1) {
     if (val === null || val === undefined || Number.isNaN(val)) return "—";
     return Number(val).toLocaleString("es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
+  function wrapLabel(text, limit = 28) {
+    const lines = [""];
+    for (const word of String(text).split(" ")) {
+      const last = lines.length - 1;
+      if (lines[last] && `${lines[last]} ${word}`.length > limit) lines.push(word);
+      else lines[last] += `${lines[last] ? " " : ""}${word}`;
+    }
+    return lines;
+  }
+
+  function radarAreaLabel(label) {
+    if (window.innerWidth >= 600) return wrapLabel(label, 20);
+    const aliases = {
+      "Gobierno de Datos": "Gobierno", "Arquitectura de Datos": "Arquitectura",
+      "Modelamiento y Diseño": "Modelado", "Almacenamiento y Operaciones": "Operaciones",
+      "Datos Maestros y de Referencia": ["Maestros y", "referencia"],
+      "Integración e Interoperabilidad": "Integración", "Bodegas de Datos y BI": "Bodegas y BI",
+      "Documentos y Contenidos": "Documentos", "Seguridad de Datos": "Seguridad",
+      "Gestión de Metadatos": "Metadatos", "Calidad de Datos": "Calidad",
+    };
+    return aliases[label] || wrapLabel(label, 12);
+  }
+
+  function updateTableOverflow(wrapper) {
+    const note = wrapper.nextElementSibling;
+    if (note?.classList.contains("table-scroll-note")) note.hidden = wrapper.scrollWidth <= wrapper.clientWidth;
+  }
+
+  function formatChartTooltip(ctx) {
+    const id = ctx.chart.canvas.id;
+    const horizontal = ctx.chart.options.indexAxis === "y";
+    const val = ctx.chart.config.type === "doughnut" ? ctx.parsed : ctx.parsed[horizontal ? "x" : "y"] ?? ctx.parsed.r;
+    const units = {
+      "chart-iso-tareas": " indicadores", "chart-peti-curva": " proyectos",
+      "chart-cobit-dominios": " / 5", "chart-vuln-celula": " h",
+      "chart-vuln-mes": " hallazgos", "chart-titulares": " solicitudes",
+      "chart-datos-tendencia": " %", "chart-dama-radar": " / 5",
+      "chart-ia-embudo": " sistemas", "chart-ia-riesgo": " sistemas",
+      "chart-ia-tipo": " sistemas", "chart-simulador": " %", "dlg-chart-proy": " %",
+    };
+    const isKpi = id === "dlg-chart-trend" || id === "dlg-chart-cells";
+    const ind = isKpi ? indById.get(ctx.chart.canvas.dataset.indicator) : null;
+    const formatted = ind ? fmtValueWithUnit(val, ind.unidad) : `${fmtNum(val, Number.isInteger(val) ? 0 : 2)}${units[id] || ""}`;
+    return `${ctx.dataset.label || ctx.label}: ${formatted}`;
+  }
+
+  function refreshCardScopes() {
+    const cell = state.celula === "TODAS" ? "12 células" : state.celula;
+    const cut = `M${state.mes}`;
+    const scopeMap = {
+      "chart-kpi-cumplimiento": `Operación + ${cell} · Corte ${cut} · Último reporte por indicador`,
+      "chart-marcos": "Operación · Base fija · Meta a 24 meses",
+      "chart-iso-tareas": `Operación + ${cell} · Corte ${cut}`,
+      "tbl-resumen-kpis": `Operación + ${cell} · Corte ${cut} · Rep. M# por fila`,
+      "resumen-alertas": `Operación + ${cell} · Corte ${cut} · DAMA: Base fija`,
+      "chart-peti-curva": `Operación · M1–${cut}`,
+      "chart-cobit-dominios": "Operación · Base fija · Meta a 24 meses",
+      "chart-vuln-celula": `12 células · Corte ${cut} · Selección: ${cell}`,
+      "chart-vuln-mes": `${cell} · M1–${cut}`,
+      "tbl-proyectos": `Operación · Corte ${cut}`,
+      "tbl-cobit": "Operación · Base fija",
+      "tbl-riesgos": "Operación · Base y estado de referencia fijos (M12)",
+      "chart-titulares": `Operación · M1–${cut}`,
+      "chart-datos-tendencia": `Operación · Corte ${cut} · Reporte trimestral`,
+      "chart-dama-radar": "Operación · Base fija del 29 nov · Meta a 24 meses",
+      "chart-dama-brechas": "Operación · Base fija del 29 nov",
+      "tbl-dama-ruta": "Operación · Base fija · Área y ola seleccionadas",
+      "tbl-dama-reactivos": "Operación · Base fija · Área y búsqueda seleccionadas",
+      "chart-ia-embudo": `${cell} · Corte ${cut}`,
+      "chart-ia-riesgo": `${cell} · Corte ${cut}`,
+      "chart-ia-tipo": `${cell} · Corte ${cut}`,
+      "ia-hallazgos": `${cell} · Corte ${cut} · PETI: Base fija`,
+      "tbl-sistemas-ia": `${cell} · Corte ${cut} · Exposición seleccionada`,
+      "chart-simulador": "Operación · Base fija → Escenario propuesto",
+      "tbl-decisiones": `Operación + ${cell} · Corte ${cut} + registros locales`,
+      "form-decision": `Operación + ${cell} · Corte ${cut} · Registro local`,
+    };
+    document.querySelectorAll(".tab-panel .card").forEach((card) => {
+      const content = card.querySelector("canvas, table, .alerts-list, form");
+      const header = card.querySelector(".card-header");
+      if (!content || !header) return;
+      let scope = card.querySelector(".card-scope");
+      if (!scope) {
+        scope = document.createElement("div");
+        scope.className = "card-scope";
+        header.after(scope);
+      }
+      scope.textContent = scopeMap[content.id] || `Operación · Corte ${cut}`;
+      scope.dataset.fixed = String(scope.textContent.includes("fija") || content.id === "tbl-riesgos");
+      if (content.tagName === "CANVAS") {
+        content.setAttribute("role", "img");
+        content.setAttribute("aria-label", `${header.querySelector("h3").textContent}. ${scope.textContent}`);
+      }
+    });
+    document.querySelectorAll(".kpi-strip .kpi-scope-tag").forEach((tag) => {
+      const label = tag.dataset.scopeLabel || (tag.dataset.scopeLabel = tag.textContent);
+      if (label.includes("Base")) {
+        tag.textContent = `Operación · ${label}`;
+      } else if (!label.includes(" · ")) {
+        const button = tag.closest(".kpi-card");
+        const id = button.dataset.dkpi || button.dataset.iakpi || { kpi05: "KPI-05", kpi08: "KPI-08", "go-ti": "KPI-01" }[button.dataset.action];
+        const result = id ? computeKpiAt(indById.get(id), state.mes, state.celula) : null;
+        const area = result?.isOp ? "Operación" : label.startsWith("Rep.") || label.startsWith("Mes") || label === "Sin rep." ? "Operación" : label === "Todos" || ["TI", "Datos", "IA"].includes(label) ? `Operación + ${cell}` : label;
+        tag.textContent = `${area} · ${result ? result.mesUltimo ? `Rep. M${result.mesUltimo}` : "Sin reporte" : cut}`;
+      }
+    });
   }
 
   function fmtValueWithUnit(val, unidad) {
@@ -160,6 +315,323 @@
   function destroyDialogCharts() {
     for (const c of dialogCharts) c.destroy();
     dialogCharts = [];
+  }
+
+  // Exportaciones de los datos que respaldan la vista, sin alterar el motor.
+  const EXPORT_UNITS = {
+    "chart-marcos": "%", "chart-iso-tareas": "indicadores", "chart-peti-curva": "proyectos",
+    "chart-cobit-dominios": "nivel / 5", "chart-vuln-celula": "h", "chart-vuln-mes": "hallazgos",
+    "chart-titulares": "solicitudes", "chart-datos-tendencia": "%", "chart-dama-radar": "nivel / 5",
+    "chart-dama-brechas": "puntos de nivel", "chart-ia-embudo": "sistemas", "chart-ia-riesgo": "sistemas",
+    "chart-ia-tipo": "sistemas", "chart-simulador": "%", "dlg-chart-proy": "%",
+  };
+
+  function exportText(element) {
+    if (!element) return "";
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll("br").forEach((br) => br.replaceWith(document.createTextNode("\n")));
+    return copy.textContent.split(/\r?\n/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+  }
+
+  function applicableExportFilters(id) {
+    const task = state.isoTask ? tareaById.get(state.isoTask)?.tarea : null;
+    const summary = [["Dominio", state.dominio, "Todos"], ["Tarea ISO", task, null]];
+    const filters = {
+      "chart-kpi-cumplimiento": [...summary, ["Estado", state.estadoKpi, "Todos"]],
+      "tbl-resumen-kpis": [...summary, ["Estado", state.estadoKpi, "Todos"]],
+      "resumen-cards": summary, "resumen-alertas": [["Dominio", state.dominio, "Todos"]],
+      "chart-iso-tareas": [["Dominio", state.dominio, "Todos"]],
+      "tbl-proyectos": [["Estado PETI", state.proyectoEstado, "Todos"]],
+      "tbl-cobit": [["Dominio COBIT", state.cobitDomain, null], ["Foco COBIT", state.cobitQuick === "SinResp" ? "Sin responsable" : state.cobitQuick, "Todos"]],
+      "tbl-dama-ruta": [["Área DAMA", state.damaArea, "Todas"], ["Ola", state.damaOla, "Todas"]],
+      "tbl-dama-reactivos": [["Área DAMA", state.damaArea, "Todas"], ["Búsqueda", state.damaSearch, ""]],
+      "tbl-sistemas-ia": [["Exposición", { SinEval: "Sin evaluación de riesgo", DatosPers: "Con datos personales" }[state.iaFilter] || state.iaFilter, "Todos"]],
+      "tbl-decisiones": [["Foco de decisión", state.decFoco, "Todos"]],
+    };
+    if (["sim-metrics", "chart-simulador"].includes(id)) {
+      return `ISO 27001 vigente: ${document.getElementById("sim-iso27001").checked ? "Sí" : "No"}; Adelantar P2.8: ${document.getElementById("sim-adelantar-p28").checked ? "Sí" : "No"}; Plan de choque: ${document.getElementById("sim-choque-mttr").checked ? "Sí" : "No"}; Ola DMMA: ${document.getElementById("sim-dama-ola").value}`;
+    }
+    return (filters[id] || []).filter(([, value, initial]) => value !== initial && value != null).map(([label, value]) => `${label}: ${value}`).join("; ") || "Sin filtros contextuales";
+  }
+
+  function exportResource(id, title, columns, rows, scope, kind = "Reporte al corte") {
+    return {
+      id, title, columns, rows,
+      metadata: {
+        vista: VIEW_META[state.tab].title,
+        mes_corte: state.mes,
+        periodo_corte: fechaByMes.get(state.mes)?.etiqueta || "",
+        celula_consulta: state.celula === "TODAS" ? "12 células" : state.celula,
+        alcance: scope,
+        origen_datos: kind,
+        filtros_aplicados: applicableExportFilters(id),
+      },
+    };
+  }
+
+  function exportChartRows(chart) {
+    const id = chart.canvas.id;
+    const indicator = indById.get(chart.canvas.dataset.indicator);
+    const unit = indicator?.unidad || EXPORT_UNITS[id] || "";
+    return chart.data.datasets.flatMap((dataset, datasetIndex) => {
+      if (!chart.isDatasetVisible(datasetIndex)) return [];
+      return chart.data.labels.flatMap((label, index) => {
+        if (chart.config.type === "doughnut" && !chart.getDataVisibility(index)) return [];
+        const value = dataset.data[index] ?? null;
+        return [[Array.isArray(label) ? label.join(" ") : label, dataset.label || "Distribución", value, unit, value === null ? "Sin reporte" : "Disponible"]];
+      });
+    });
+  }
+
+  function snapshotExport(id) {
+    const element = document.getElementById(id);
+    if (!element) return null;
+    const card = element.closest(".card");
+    const title = card?.querySelector("h3")?.textContent || "Indicadores destacados";
+    const scope = card?.querySelector(".card-scope")?.textContent || "Operación y células · Alcance por registro";
+    const kind = id === "sim-metrics" || id === "chart-simulador" ? "Escenario propuesto" : ["chart-marcos", "chart-cobit-dominios", "tbl-cobit", "tbl-riesgos", "chart-dama-radar", "chart-dama-brechas", "tbl-dama-ruta", "tbl-dama-reactivos"].includes(id) ? "Base fija" : id.endsWith("-cards") || id.includes("alertas") || id === "ia-hallazgos" ? "Alcance por registro" : "Reporte al corte";
+    if (id === "chart-kpi-cumplimiento" || id === "tbl-resumen-kpis") {
+      let results = getFilteredKpiResults().filter((r) => state.estadoKpi === "Todos" || r.estado === state.estadoKpi);
+      if (id === "chart-kpi-cumplimiento") results = [...results].sort((a, b) => (a.cumplimiento ?? -1) - (b.cumplimiento ?? -1));
+      return exportResource(id, title, ["id_indicador", "indicador", "dominio", "alcance_indicador", "mes_ultimo_reporte", "valor", "unidad", "meta", "cumplimiento_pct", "estado"], results.map((r) => [r.ind.id_indicador, r.ind.nombre, r.ind.dominio, r.isOp ? "Operación" : state.celula === "TODAS" ? "12 células" : state.celula, r.mesUltimo, r.valor, r.ind.unidad, r.meta, r.cumplimiento, r.estado]), scope);
+    }
+    if (element.matches(".kpi-strip")) {
+      const rows = [...element.querySelectorAll(".kpi-card")].map((box) => [exportText(box.querySelector(".kpi-card-label")), exportText(box.querySelector(".kpi-card-value")), exportText(box.querySelector(".kpi-scope-tag")), exportText(box.querySelector(".kpi-card-sub"))]);
+      return exportResource(id, "Indicadores destacados", ["indicador", "valor_mostrado", "alcance_indicador", "detalle"], rows, scope, kind);
+    }
+    if (id === "sim-metrics") return exportResource(id, "Resultados del simulador", ["indicador", "valor_base", "valor_escenario", "delta_vs_base", "unidad"], simulatorExportRows.map((row) => [...row]), "Operación · Base fija y escenario propuesto", kind);
+    if (element.tagName === "CANVAS") {
+      const chart = Chart.getChart(element);
+      if (!chart) return null;
+      const resource = exportResource(id, title, ["categoria", "serie", "valor", "unidad", "disponibilidad"], exportChartRows(chart), scope, kind);
+      const hidden = chart.data.datasets.filter((_, index) => !chart.isDatasetVisible(index)).map((dataset) => dataset.label);
+      if (chart.config.type === "doughnut") hidden.push(...chart.data.labels.filter((_, index) => !chart.getDataVisibility(index)));
+      if (hidden.length) resource.metadata.filtros_aplicados += `; Leyenda: se excluyen ${hidden.join(", ")}`;
+      return resource;
+    }
+    if (element.tagName === "TABLE") {
+      if (id === "tbl-decisiones") {
+        const fields = ["fecha", "instancia", "foco", "celula", "responsable", "id_indicador", "id_proyecto", "justificacion", "decision"];
+        return exportResource(id, title, fields, getVisibleDecisions().map((decision) => fields.map((field) => decision[field] ?? "")), scope);
+      }
+      const columns = [...element.querySelectorAll("thead th")].map(exportText);
+      const rows = [...element.querySelectorAll("tbody tr")].map((row) => [...row.cells].map((cell) => {
+        const text = exportText(cell);
+        if (!cell.classList.contains("num")) return text;
+        const value = text.replace(/\./g, "").replace(",", ".");
+        return /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : text;
+      }));
+      return exportResource(id, title, columns, rows, scope, kind);
+    }
+    if (element.matches(".alerts-list")) {
+      return exportResource(id, title, ["hallazgo", "referencia", "detalle"], [...element.querySelectorAll(".alert-item")].map((alert) => [exportText(alert.querySelector(".alert-title")), exportText(alert.querySelector(".badge")), exportText(alert.querySelector(".alert-desc"))]), scope, kind);
+    }
+    return null;
+  }
+
+  function exportCatalog() {
+    const panel = document.getElementById(state.tab);
+    const ids = [...panel.querySelectorAll(".kpi-strip, .sim-metrics")].map((element) => element.id);
+    panel.querySelectorAll(".card").forEach((card) => {
+      const element = card.querySelector("canvas, table, .alerts-list");
+      if (element) ids.push(element.id);
+    });
+    return ids.map(snapshotExport).filter(Boolean);
+  }
+
+  function exportCell(value) {
+    if (value == null) return "";
+    if (typeof value === "number") return Number.isFinite(value) ? value.toLocaleString("es-CO", { useGrouping: false, maximumFractionDigits: 15 }) : "";
+    const text = String(value);
+    return /^[\s]*[=+@-]/.test(text) ? `'${text}` : text;
+  }
+
+  function serializeExport(resource, delimiter = ";") {
+    const metadata = Object.entries(resource.metadata);
+    const headers = [...metadata.map(([key]) => key), ...resource.columns];
+    const quote = (value) => `"${exportCell(value).replace(/"/g, '""')}"`;
+    return "\uFEFF" + [headers, ...resource.rows.map((row) => [...metadata.map(([, value]) => value), ...row])].map((row) => row.map(quote).join(delimiter)).join("\r\n") + "\r\n";
+  }
+
+  function exportSlug(value) {
+    return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+  }
+
+  function exportFilename(resource) {
+    return `peti_${exportSlug(resource.metadata.vista)}_${exportSlug(resource.title).slice(0, 90)}_M${String(resource.metadata.mes_corte).padStart(2, "0")}_${exportSlug(resource.metadata.celula_consulta)}${resource.metadata.origen_datos === "Base fija" ? "_base" : ""}.csv`;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function announceExport(message) {
+    const toast = document.getElementById("export-toast");
+    clearTimeout(exportToastTimer);
+    toast.textContent = message;
+    toast.hidden = false;
+    exportToastTimer = window.setTimeout(() => { toast.hidden = true; }, 5000);
+  }
+
+  function downloadResource(resource, delimiter = ";") {
+    if (!resource) return;
+    downloadBlob(new Blob([serializeExport(resource, delimiter)], { type: "text/csv;charset=utf-8;" }), exportFilename(resource));
+    announceExport(`${resource.title}: ${resource.rows.length} filas exportadas a CSV.`);
+  }
+
+  // Archivo ZIP sin compresión: los CSV se empaquetan localmente, sin dependencias.
+  function zipExports(files) {
+    const encoder = new TextEncoder();
+    const local = [];
+    const central = [];
+    let offset = 0;
+    const crcTable = Array.from({ length: 256 }, (_, value) => {
+      for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+      return value >>> 0;
+    });
+    files.forEach(({ name, text }) => {
+      const filename = encoder.encode(name);
+      const data = encoder.encode(text);
+      let crc = 0xffffffff;
+      for (const byte of data) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+      crc = (crc ^ 0xffffffff) >>> 0;
+      const header = new Uint8Array(30 + filename.length);
+      const view = new DataView(header.buffer);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(4, 20, true);
+      view.setUint16(6, 0x0800, true);
+      view.setUint16(12, 0x0021, true);
+      view.setUint32(14, crc, true);
+      view.setUint32(18, data.length, true);
+      view.setUint32(22, data.length, true);
+      view.setUint16(26, filename.length, true);
+      header.set(filename, 30);
+      const record = new Uint8Array(46 + filename.length);
+      const directory = new DataView(record.buffer);
+      directory.setUint32(0, 0x02014b50, true);
+      directory.setUint16(4, 20, true);
+      directory.setUint16(6, 20, true);
+      directory.setUint16(8, 0x0800, true);
+      directory.setUint16(14, 0x0021, true);
+      directory.setUint32(16, crc, true);
+      directory.setUint32(20, data.length, true);
+      directory.setUint32(24, data.length, true);
+      directory.setUint16(28, filename.length, true);
+      directory.setUint32(42, offset, true);
+      record.set(filename, 46);
+      local.push(header, data);
+      central.push(record);
+      offset += header.length + data.length;
+    });
+    const end = new Uint8Array(22);
+    const view = new DataView(end.buffer);
+    view.setUint32(0, 0x06054b50, true);
+    view.setUint16(8, files.length, true);
+    view.setUint16(10, files.length, true);
+    view.setUint32(12, central.reduce((sum, part) => sum + part.length, 0), true);
+    view.setUint32(16, offset, true);
+    return new Blob([...local, ...central, end], { type: "application/zip" });
+  }
+
+  function refreshExportSelection() {
+    const selected = [...document.querySelectorAll("#export-list input:checked")].map((input) => exportSelection[Number(input.value)]);
+    const all = document.getElementById("export-select-all");
+    all.checked = selected.length === exportSelection.length;
+    all.indeterminate = selected.length > 0 && !all.checked;
+    document.getElementById("export-selection-count").textContent = `${selected.length} de ${exportSelection.length} archivos`;
+    const button = document.getElementById("btn-download-export");
+    button.disabled = selected.length === 0;
+    button.textContent = selected.length > 1 ? `Descargar ${selected.length} CSV en ZIP` : "Descargar CSV";
+    const first = selected[0];
+    const table = document.getElementById("export-preview-table");
+    table.innerHTML = first ? `<thead><tr>${first.columns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead><tbody>${first.rows.slice(0, 5).map((row) => `<tr>${row.map((value) => `<td${typeof value === "number" ? ' class="num"' : ""}>${esc(exportCell(value))}</td>`).join("")}</tr>`).join("")}</tbody>` : "";
+    document.getElementById("export-preview-caption").textContent = first ? `${first.title} · ${first.rows.length ? "Primeras " + Math.min(5, first.rows.length) + " filas" : "Sin registros para la selección actual"}` : "Selecciona al menos un conjunto.";
+    document.getElementById("export-feedback").textContent = selected.length > 1 ? "Un CSV por conjunto, reunidos en un solo ZIP." : first ? `${first.rows.length} filas · Se incluyen alcance, corte y filtros aplicables.` : "Selecciona los conjuntos que necesitas.";
+    return selected;
+  }
+
+  function openExportCenter() {
+    exportSelection = exportCatalog();
+    document.getElementById("export-title").textContent = VIEW_META[state.tab].title;
+    document.getElementById("export-context").textContent = `Corte M${state.mes} · ${fechaByMes.get(state.mes)?.etiqueta || ""} · Consulta: ${state.celula === "TODAS" ? "12 células" : state.celula}`;
+    document.getElementById("export-list").innerHTML = exportSelection.map((resource, index) => `<label class="export-item"><input type="checkbox" value="${index}" checked><span class="export-item-text"><strong>${esc(resource.title)}</strong><small>${esc(resource.metadata.alcance)}<br>${esc(resource.metadata.filtros_aplicados)}</small></span><span class="export-item-count">${resource.rows.length} filas</span></label>`).join("");
+    refreshExportSelection();
+    document.getElementById("export-dialog").showModal();
+  }
+
+  function installExportActions() {
+    document.querySelectorAll(".tab-panel .card").forEach((card) => {
+      const element = card.querySelector("canvas, table, .alerts-list");
+      const header = card.querySelector(".card-header");
+      if (!element || !header) return;
+      let actions = header.querySelector(".card-actions");
+      if (!actions) {
+        actions = document.createElement("div");
+        actions.className = "card-actions";
+        [...header.children].filter((child) => child.tagName === "BUTTON").forEach((button) => actions.appendChild(button));
+        header.appendChild(actions);
+      }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn-outline btn-sm export-card-button";
+      button.dataset.export = element.id;
+      button.textContent = element.id === "tbl-decisiones" ? "↓ CSV filtrado" : "↓ CSV";
+      button.setAttribute("aria-label", `Exportar CSV: ${header.querySelector("h3").textContent}`);
+      button.addEventListener("click", () => downloadResource(snapshotExport(element.id)));
+      actions.appendChild(button);
+    });
+    document.querySelectorAll(".kpi-strip, .sim-metrics").forEach((strip) => {
+      const action = document.createElement("div");
+      action.className = "export-strip-action";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn-outline btn-sm";
+      button.dataset.export = strip.id;
+      button.textContent = strip.id === "sim-metrics" ? "↓ CSV de resultados" : "↓ CSV de indicadores destacados";
+      button.addEventListener("click", () => downloadResource(snapshotExport(strip.id)));
+      action.appendChild(button);
+      strip.after(action);
+    });
+    document.getElementById("btn-export-center").addEventListener("click", openExportCenter);
+    document.getElementById("export-list").addEventListener("change", refreshExportSelection);
+    document.getElementById("export-select-all").addEventListener("change", (event) => {
+      document.querySelectorAll("#export-list input").forEach((input) => { input.checked = event.target.checked; });
+      refreshExportSelection();
+    });
+    document.getElementById("btn-download-export").addEventListener("click", () => {
+      const selected = refreshExportSelection();
+      if (!selected.length) return;
+      const delimiter = document.getElementById("export-delimiter").value;
+      if (selected.length === 1) downloadResource(selected[0], delimiter);
+      else {
+        downloadBlob(zipExports(selected.map((resource) => ({ name: exportFilename(resource), text: serializeExport(resource, delimiter) }))), `peti_${exportSlug(VIEW_META[state.tab].title)}_M${String(state.mes).padStart(2, "0")}_${exportSlug(selected[0].metadata.celula_consulta)}.zip`);
+        document.getElementById("export-feedback").textContent = `${selected.length} archivos CSV preparados en ZIP.`;
+      }
+    });
+    document.getElementById("btn-export-detail").addEventListener("click", () => {
+      const body = document.getElementById("dialog-body");
+      const rows = [...body.querySelectorAll(".kv-item")].map((item) => ["Ficha", exportText(item.querySelector("span")), "", exportText(item.querySelector("strong")), "", ""]);
+      body.querySelectorAll(":scope > p:not(.dialog-scope)").forEach((paragraph) => rows.push(["Nota", "Detalle", "", exportText(paragraph), "", ""]));
+      dialogCharts.forEach((chart) => exportChartRows(chart).forEach(([category, series, value, unit, status]) => rows.push(["Serie", category, series, value, unit, status])));
+      const title = document.getElementById("dialog-title").textContent;
+      const resource = exportResource(`ficha-${document.getElementById("dialog-kicker").textContent}`, title, ["seccion", "concepto", "serie", "valor", "unidad", "disponibilidad"], rows, exportText(body.querySelector(".dialog-scope")), "Ficha de detalle");
+      resource.metadata.filtros_aplicados = "Ficha seleccionada · Series y datos propios de la ficha";
+      downloadResource(resource);
+    });
+    const dialog = document.getElementById("export-dialog");
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      let outsideDown = false;
+      const outside = (event) => { const box = dialog.getBoundingClientRect(); return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom; };
+      dialog.addEventListener("pointerdown", (event) => { outsideDown = outside(event); });
+      dialog.addEventListener("pointerup", (event) => { if (outsideDown && outside(event)) dialog.close(); });
+    }
   }
 
   // Exact DAX calculation engine (mirrors medidas.dax)
@@ -296,27 +768,70 @@
     document.getElementById("btn-ficha-metodologia").addEventListener("click", openMethodologyModal);
     document.getElementById("btn-go-simulador").addEventListener("click", () => switchTab("panel-decisiones"));
 
-    // Mobile drawer toggle
+    // Cajón móvil con devolución de foco y cierre por teclado.
     const sidebar = document.getElementById("app-sidebar");
     const btnToggle = document.getElementById("btn-toggle-sidebar");
-    btnToggle.addEventListener("click", () => {
-      const open = sidebar.classList.toggle("open");
-      btnToggle.setAttribute("aria-expanded", String(open));
+    const mobileQuery = window.matchMedia("(max-width: 900px)");
+    let drawerReturnFocus = btnToggle;
+    const setSidebar = (open, restoreFocus = true) => {
+      const active = open && mobileQuery.matches;
+      if (active) drawerReturnFocus = document.activeElement;
+      sidebar.classList.toggle("open", active);
+      sidebar.inert = mobileQuery.matches && !active;
+      document.querySelector(".workspace").inert = active;
+      document.getElementById("sidebar-backdrop").hidden = !active;
+      btnToggle.setAttribute("aria-expanded", String(active));
+      if (active) {
+        sidebar.setAttribute("role", "dialog");
+        sidebar.setAttribute("aria-modal", "true");
+        document.getElementById("btn-close-sidebar").focus();
+      } else {
+        sidebar.removeAttribute("role");
+        sidebar.removeAttribute("aria-modal");
+        if (restoreFocus && mobileQuery.matches) drawerReturnFocus.focus();
+      }
+    };
+    btnToggle.addEventListener("click", () => setSidebar(!sidebar.classList.contains("open")));
+    ["btn-close-sidebar", "sidebar-backdrop"].forEach((id) => document.getElementById(id).addEventListener("click", () => setSidebar(false)));
+    mobileQuery.addEventListener("change", () => setSidebar(false, false));
+    setSidebar(false, false);
+    const tableResize = new ResizeObserver((entries) => entries.forEach(({ target }) => updateTableOverflow(target)));
+    document.querySelectorAll(".table-wrapper").forEach((wrapper) => {
+      const note = document.createElement("p");
+      note.className = "table-scroll-note";
+      note.textContent = "Desplaza la tabla para consultar todas las columnas →";
+      wrapper.after(note);
+      tableResize.observe(wrapper);
     });
+    document.addEventListener("keydown", (e) => {
+      if (!sidebar.classList.contains("open") || document.querySelector("dialog[open]")) return;
+      if (e.key === "Escape") { e.preventDefault(); setSidebar(false); }
+      if (e.key === "Tab") {
+        const focusable = [...sidebar.querySelectorAll("button:not(:disabled), select, input, [tabindex='0']")].filter((el) => el.getClientRects().length);
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+    // Una sola parada de tabulación; flechas, Inicio y Fin recorren las vistas.
 
     // Vertical tabs navigation
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
     tabs.forEach((tab) => {
+      tab.tabIndex = tab.dataset.panel === state.tab ? 0 : -1;
+      tab.setAttribute("aria-controls", tab.dataset.panel);
       tab.addEventListener("click", () => {
         switchTab(tab.dataset.panel);
-        sidebar.classList.remove("open");
-        btnToggle.setAttribute("aria-expanded", "false");
+        setSidebar(false);
       });
       tab.addEventListener("keydown", (e) => {
         const i = tabs.indexOf(tab);
         let next = null;
         if (e.key === "ArrowDown" || e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
         else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
+        else if (e.key === "Home") next = tabs[0];
+        else if (e.key === "End") next = tabs[tabs.length - 1];
         if (next) {
           e.preventDefault();
           next.focus();
@@ -372,6 +887,7 @@
     document.getElementById("search-dama").addEventListener("input", (e) => {
       state.damaSearch = e.target.value.trim().toLowerCase();
       renderDatosTables();
+      renderActiveChips();
     });
 
     document.querySelectorAll("#filter-dama-ola button").forEach((btn) => {
@@ -427,6 +943,17 @@
     });
 
     const dlg = document.getElementById("detail-dialog");
+    document.addEventListener("keydown", (e) => {
+      const row = e.target.closest("tr.clickable");
+      if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); row.click(); }
+    });
+    const rowObserver = new MutationObserver(() => {
+      document.querySelectorAll("tr.clickable:not([tabindex])").forEach((row) => {
+        row.tabIndex = 0;
+        row.setAttribute("aria-label", `Abrir detalle: ${row.cells[0].textContent} · ${row.cells[1].textContent}`);
+      });
+    });
+    rowObserver.observe(document.querySelector(".app-main"), { childList: true, subtree: true });
     dlg.addEventListener("close", () => {
       destroyDialogCharts();
       dlg.returnValue = "";
@@ -446,6 +973,8 @@
     state.tab = panelId;
     document.querySelectorAll('[role="tab"]').forEach((t) => {
       t.setAttribute("aria-selected", String(t.dataset.panel === panelId));
+      t.tabIndex = t.dataset.panel === panelId ? 0 : -1;
+      t.setAttribute("aria-controls", t.dataset.panel);
     });
     document.querySelectorAll('[role="tabpanel"]').forEach((p) => {
       p.hidden = p.id !== panelId;
@@ -456,8 +985,8 @@
       el.hidden = el.id !== meta.ctxId;
     });
     document.getElementById("view-title").textContent = meta.title;
-    document.getElementById("view-subtitle").textContent = meta.subtitle;
     renderActivePanel();
+    renderActiveChips();
   }
 
   function resetAllFilters() {
@@ -492,20 +1021,25 @@
 
   function renderActiveChips() {
     const chips = [];
+    const summary = state.tab === "panel-resumen";
+    const ti = state.tab === "panel-ti";
+    const datos = state.tab === "panel-datos";
     if (state.mes !== 12) chips.push({ label: `Mes ${state.mes}`, clear: () => syncMesControls(12) });
     if (state.celula !== "TODAS") chips.push({ label: `Célula ${state.celula}`, clear: () => { state.celula = "TODAS"; document.getElementById("filter-celula").value = "TODAS"; renderAll(); } });
-    if (state.dominio !== "Todos") chips.push({ label: `Dominio: ${state.dominio}`, clear: () => { state.dominio = "Todos"; syncPressed("#filter-dominio button", "domain", "Todos"); renderAll(); } });
-    if (state.isoTask !== null) {
+    if (summary && state.dominio !== "Todos") chips.push({ label: `Dominio: ${state.dominio}`, clear: () => { state.dominio = "Todos"; syncPressed("#filter-dominio button", "domain", "Todos"); renderAll(); } });
+    if (summary && state.isoTask !== null) {
       const t = tareaById.get(state.isoTask);
       chips.push({ label: `Tarea: ${t ? t.tarea : state.isoTask}`, clear: () => { state.isoTask = null; renderAll(); } });
     }
-    if (state.estadoKpi !== "Todos") chips.push({ label: `KPI: ${state.estadoKpi}`, clear: () => { state.estadoKpi = "Todos"; syncPressed("#filter-estado-kpi button", "state", "Todos"); renderResumen(); renderActiveChips(); } });
-    if (state.proyectoEstado !== "Todos") chips.push({ label: `Proy: ${state.proyectoEstado}`, clear: () => { state.proyectoEstado = "Todos"; syncPressed("#filter-proyecto-estado button", "pstate", "Todos"); renderTiTables(); renderActiveChips(); } });
-    if (state.cobitDomain) chips.push({ label: `COBIT: ${state.cobitDomain}`, clear: () => { state.cobitDomain = null; renderCobitTable(); renderActiveChips(); } });
-    if (state.damaArea !== "Todas") chips.push({ label: `DAMA: ${state.damaArea}`, clear: () => { state.damaArea = "Todas"; document.getElementById("filter-dama-area").value = "Todas"; renderDatosTables(); renderActiveChips(); } });
-    if (state.damaOla !== "Todas") chips.push({ label: `Ola: ${state.damaOla}`, clear: () => { state.damaOla = "Todas"; syncPressed("#filter-dama-ola button", "ola", "Todas"); renderDatosTables(); renderActiveChips(); } });
-    if (state.iaFilter !== "Todos") chips.push({ label: `IA: ${state.iaFilter}`, clear: () => { state.iaFilter = "Todos"; syncPressed("#filter-ia-riesgo button", "iarisk", "Todos"); renderIaTable(); renderActiveChips(); } });
-    if (state.decFoco !== "Todos") chips.push({ label: `Foco: ${state.decFoco}`, clear: () => { state.decFoco = "Todos"; document.getElementById("filter-dec-foco").value = "Todos"; renderDecisionesTable(); renderActiveChips(); } });
+    if (summary && state.estadoKpi !== "Todos") chips.push({ label: `KPI: ${state.estadoKpi}`, clear: () => { state.estadoKpi = "Todos"; syncPressed("#filter-estado-kpi button", "state", "Todos"); renderResumen(); renderActiveChips(); } });
+    if (ti && state.proyectoEstado !== "Todos") chips.push({ label: `Proy: ${state.proyectoEstado}`, clear: () => { state.proyectoEstado = "Todos"; syncPressed("#filter-proyecto-estado button", "pstate", "Todos"); renderTiTables(); renderActiveChips(); } });
+    if (ti && state.cobitDomain) chips.push({ label: `COBIT: ${state.cobitDomain}`, clear: () => { state.cobitDomain = null; renderCobitTable(); renderActiveChips(); } });
+    if (ti && state.cobitQuick !== "Todos") chips.push({ label: `COBIT: ${state.cobitQuick === "Alto" ? "Riesgo alto" : "Sin responsable"}`, clear: () => { state.cobitQuick = "Todos"; syncPressed("#filter-cobit-quick button", "cfilter", "Todos"); renderCobitTable(); renderActiveChips(); } });
+    if (datos && state.damaArea !== "Todas") chips.push({ label: `DAMA: ${state.damaArea}`, clear: () => { state.damaArea = "Todas"; document.getElementById("filter-dama-area").value = "Todas"; renderDatosTables(); renderActiveChips(); } });
+    if (datos && state.damaOla !== "Todas") chips.push({ label: `Ola: ${state.damaOla}`, clear: () => { state.damaOla = "Todas"; syncPressed("#filter-dama-ola button", "ola", "Todas"); renderDatosTables(); renderActiveChips(); } });
+    if (datos && state.damaSearch) chips.push({ label: `Búsqueda: ${state.damaSearch}`, clear: () => { state.damaSearch = ""; document.getElementById("search-dama").value = ""; renderDatosTables(); renderActiveChips(); } });
+    if (state.tab === "panel-ia" && state.iaFilter !== "Todos") chips.push({ label: `IA: ${state.iaFilter}`, clear: () => { state.iaFilter = "Todos"; syncPressed("#filter-ia-riesgo button", "iarisk", "Todos"); renderIaTable(); renderActiveChips(); } });
+    if (state.tab === "panel-decisiones" && state.decFoco !== "Todos") chips.push({ label: `Foco: ${state.decFoco}`, clear: () => { state.decFoco = "Todos"; document.getElementById("filter-dec-foco").value = "Todos"; renderDecisionesTable(); renderActiveChips(); } });
 
     const container = document.getElementById("active-chips");
     container.innerHTML = "";
@@ -517,17 +1051,25 @@
       container.appendChild(span);
     }
     document.getElementById("btn-reset-filters").hidden = chips.length === 0;
+    document.getElementById("active-filters").hidden = chips.length === 0;
   }
 
   function renderHeader() {
     const f = fechaByMes.get(state.mes);
     const etiq = f ? f.etiqueta : "";
     document.getElementById("hdr-corte-label").textContent = `M${state.mes} · ${etiq}`;
-    const celTxt = state.celula === "TODAS" ? "Toda la operación (12 células)" : `${state.celula} (${celulaById.get(state.celula)?.linea || ""})`;
+    document.getElementById("month-position").textContent = `${state.mes} / 12`;
+    const range = document.getElementById("filter-mes-range");
+    range.style.setProperty("--range-progress", `${((state.mes - 1) / 11) * 100}%`);
+    range.setAttribute("aria-valuetext", `Mes ${state.mes} de 12, ${etiq}`);
+    document.getElementById("btn-mes-prev").disabled = state.mes === 1;
+    document.getElementById("btn-mes-next").disabled = state.mes === 12;
+    document.getElementById("month-start").textContent = `M1 · ${fechaByMes.get(1)?.etiqueta || ""}`;
+    document.getElementById("month-end").textContent = `M12 · ${fechaByMes.get(12)?.etiqueta || ""}`;
+    document.getElementById("view-title").textContent = VIEW_META[state.tab].title;
     document.getElementById("celula-scope-note").textContent = state.celula === "TODAS"
       ? "Mostrando promedio/suma de las 12 células."
       : `Filtrando KPIs de célula, vulnerabilidades, sistemas de IA y bitácora para ${state.celula}.`;
-    document.getElementById("topbar-scope-pill").textContent = `${celTxt} · Mes ${state.mes} (${etiq})`;
     renderActiveChips();
   }
 
@@ -542,6 +1084,7 @@
     else if (state.tab === "panel-datos") renderDatos();
     else if (state.tab === "panel-ia") renderIa();
     else if (state.tab === "panel-decisiones") renderDecisiones();
+    refreshCardScopes();
   }
 
   // ======================================================================
@@ -563,13 +1106,13 @@
 
     const cardsEl = document.getElementById("resumen-cards");
     cardsEl.innerHTML = `
-      <button type="button" class="kpi-card ${bajo >= 4 ? "accent-bad" : "accent-warn"}" data-action="filter-bajo">
+      <button type="button" class="kpi-card ${bajo >= 4 ? "accent-bad" : "accent-warn"}" data-action="filter-bajo" aria-pressed="${state.estadoKpi === "Bajo"}">
         <div class="kpi-card-top">
-          <span class="kpi-card-label">Salud de indicadores</span>
+          <span class="kpi-card-label">Indicadores en Bueno</span>
           <span class="kpi-scope-tag">${state.dominio}</span>
         </div>
-        <span class="kpi-card-value">${bueno} B · ${inter} I · ${bajo} Bajo</span>
-        <span class="kpi-card-sub">${noev} no eval. de ${allRes.length} · Clic para filtrar los en Bajo</span>
+        <span class="kpi-card-value">${bueno} <small>/ ${allRes.length}</small></span>
+        <span class="kpi-card-sub">${inter} intermedios · ${bajo} bajos · ${noev} sin evaluar<br>Ver indicadores en Bajo →</span>
       </button>
       <button type="button" class="kpi-card accent-navy" data-action="go-ti">
         <div class="kpi-card-top">
@@ -642,7 +1185,7 @@
           },
         },
         scales: {
-          x: { min: 0, max: 105, ticks: { callback: (v) => `${v}%` } },
+          x: { min: 0, max: 105, ticks: { callback: (v) => `${fmtNum(v, 0)} %` } },
           y: { ticks: { font: { size: 11 } }, grid: { display: false } },
         },
       },
@@ -655,7 +1198,7 @@
         labels: D.marcos_madurez.map((m) => m.marco),
         datasets: [
           { label: "Línea base (%)", data: D.marcos_madurez.map((m) => m.actual_pct), backgroundColor: COLORS.brand, borderRadius: 4 },
-          { label: "Meta 24 meses (%)", data: D.marcos_madurez.map((m) => m.objetivo_pct), backgroundColor: "rgba(129, 140, 248, 0.72)", borderRadius: 4 },
+          { label: "Meta 24 meses (%)", data: D.marcos_madurez.map((m) => m.objetivo_pct), backgroundColor: COLORS.indigo, borderRadius: 4 },
         ],
       },
       options: {
@@ -676,7 +1219,7 @@
             },
           },
         },
-        scales: { x: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` } }, y: { ticks: { font: { size: 11 } }, grid: { display: false } } },
+        scales: { x: { min: 0, max: 100, ticks: { callback: (v) => `${fmtNum(v, 0)} %` } }, y: { ticks: { font: { size: 11 } }, grid: { display: false } } },
       },
     });
 
@@ -719,10 +1262,11 @@
         <td class="code-cell">${esc(r.ind.id_indicador)}</td>
         <td>${esc(r.ind.nombre)}</td>
         <td><span class="badge badge-neutral">${esc(r.ind.dominio)}</span></td>
-        <td><span class="kpi-scope-tag">${r.isOp ? "Operación" : "Por célula"}</span></td>
+        <td><span class="kpi-scope-tag">${r.isOp ? "Operación" : state.celula === "TODAS" ? "12 células" : esc(state.celula)}</span></td>
         <td class="num">${esc(fmtValueWithUnit(r.valor, r.ind.unidad))}</td>
         <td class="num">${esc(fmtValueWithUnit(r.meta, r.ind.unidad))}</td>
         <td class="num">${r.cumplimiento !== null ? `${fmtNum(r.cumplimiento, 1)} %` : "—"}</td>
+        <td class="code-cell">${r.mesUltimo ? `Rep. M${r.mesUltimo}` : "Sin reporte"}</td>
         <td><span class="badge ${statusBadgeClass(r.estado)}">${esc(r.estado)}</span></td>
       </tr>
     `).join("");
@@ -797,6 +1341,7 @@
       div.querySelector(".link-btn").addEventListener("click", a.action);
       alertsEl.appendChild(div);
     }
+    refreshCardScopes();
   }
 
   // ======================================================================
@@ -878,7 +1423,7 @@
         labels: doms,
         datasets: [
           { label: "Nivel actual", data: domAct, backgroundColor: COLORS.brand, borderRadius: 4 },
-          { label: "Objetivo mes 24", data: domObj, backgroundColor: "rgba(129, 140, 248, 0.72)", borderRadius: 4 },
+          { label: "Objetivo mes 24", data: domObj, backgroundColor: COLORS.indigo, borderRadius: 4 },
         ],
       },
       options: {
@@ -938,7 +1483,7 @@
     });
 
     const sevs = ["Crítica", "Alta", "Media", "Baja"];
-    const sevColors = { "Crítica": COLORS.bad, "Alta": "#fb923c", "Media": COLORS.warn, "Baja": "#64748b" };
+    const sevColors = { "Crítica": COLORS.bad, "Alta": "#c59b7e", "Media": COLORS.warn, "Baja": "#71828e" };
     destroyChart("chart-vuln-mes");
     charts["chart-vuln-mes"] = new Chart(document.getElementById("chart-vuln-mes"), {
       type: "bar",
@@ -1027,8 +1572,8 @@
         <td class="code-cell">${esc(c.codigo)}</td>
         <td>${esc(c.nombre)}</td>
         <td class="num"><span class="badge ${riskBadgeClass(c.nivel_riesgo)}">${c.riesgo}</span></td>
-        <td class="num">${c.nivel_actual}</td>
-        <td class="num">${c.nivel_objetivo}</td>
+        <td class="num">${fmtNum(c.nivel_actual, 2)}</td>
+        <td class="num">${fmtNum(c.nivel_objetivo, 2)}</td>
         <td>${esc(c.responsable)}</td>
       </tr>
     `).join("");
@@ -1038,7 +1583,7 @@
         if (!c) return;
         openSimpleDialog(`COBIT 2019 · Dominio ${c.dominio}`, `${c.codigo} — ${c.nombre}`, [
           ["Importancia / Desempeño", `${c.importancia} / ${c.desempeno} (Riesgo: ${c.riesgo})`],
-          ["Capacidad Actual → Mes 24", `${c.nivel_actual} → ${c.nivel_objetivo}`],
+          ["Capacidad actual → Mes 24", `${fmtNum(c.nivel_actual, 2)} → ${fmtNum(c.nivel_objetivo, 2)}`],
           ["Formalizado / Auditado", `${c.formalidad} / ${c.auditado}`],
           ["Responsable actual", c.responsable],
         ], `<p><strong>Quién lo ejecuta:</strong> ${esc(c.quien_hace)}</p><p><strong>Observaciones:</strong> ${esc(c.observaciones)}</p>`);
@@ -1112,7 +1657,7 @@
       data: {
         labels: mesesLabels,
         datasets: [
-          { label: "DAT-02 Clasificados (%)", data: sDat02.values, borderColor: COLORS.warn, backgroundColor: "rgba(251, 191, 36, 0.14)", spanGaps: true, tension: 0.2, pointRadius: 4 },
+          { label: "DAT-02 Clasificados (%)", data: sDat02.values, borderColor: COLORS.warn, backgroundColor: "rgba(216, 180, 119, 0.10)", spanGaps: true, tension: 0.2, pointRadius: 4 },
           { label: "DAT-03 Transferencias (%)", data: sDat03.values, borderColor: COLORS.brand, backgroundColor: COLORS.brandSoft, spanGaps: true, tension: 0.2, pointRadius: 4 },
         ],
       },
@@ -1120,7 +1665,7 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` } }, x: { grid: { display: false } } },
+        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => `${fmtNum(v, 0)} %` } }, x: { grid: { display: false } } },
       },
     });
 
@@ -1132,8 +1677,8 @@
       data: {
         labels: areas.map((a) => a.area),
         datasets: [
-          { label: "Madurez actual (0,83)", data: areas.map((a) => a.actual), borderColor: COLORS.bad, backgroundColor: "rgba(248, 113, 113, 0.2)", pointBackgroundColor: COLORS.bad, borderWidth: 2 },
-          { label: "Objetivo 24m (2,63)", data: areas.map((a) => a.objetivo), borderColor: COLORS.brand, backgroundColor: "rgba(56, 189, 248, 0.12)", pointBackgroundColor: COLORS.brand, borderWidth: 2 },
+          { label: "Madurez actual (0,83)", data: areas.map((a) => a.actual), borderColor: COLORS.bad, backgroundColor: "rgba(223, 150, 147, 0.10)", pointBackgroundColor: COLORS.bad, borderWidth: 2 },
+          { label: "Objetivo 24m (2,63)", data: areas.map((a) => a.objetivo), borderColor: COLORS.brand, backgroundColor: COLORS.brandSoft, pointBackgroundColor: COLORS.brand, borderWidth: 2 },
         ],
       },
       options: {
@@ -1156,7 +1701,7 @@
             ticks: { stepSize: 1, backdropColor: "transparent", color: "#94a3b8", font: { size: 10 } },
             grid: { color: "rgba(148, 163, 184, 0.22)" },
             angleLines: { color: "rgba(148, 163, 184, 0.22)" },
-            pointLabels: { color: "#e2e8f0", font: { size: 10.5 } },
+            pointLabels: { color: "#cbd2d8", font: { size: 10.5 }, callback: radarAreaLabel },
           },
         },
       },
@@ -1370,7 +1915,7 @@
       type: "doughnut",
       data: {
         labels: tipos,
-        datasets: [{ data: tipos.map((t) => sys.filter((s) => s.tipo === t).length), backgroundColor: [COLORS.brand, COLORS.indigo, COLORS.ok, COLORS.warn, COLORS.bad, "#94a3b8"], borderColor: "#111b30", borderWidth: 2 }],
+        datasets: [{ data: tipos.map((t) => sys.filter((s) => s.tipo === t).length), backgroundColor: [COLORS.brand, COLORS.indigo, COLORS.ok, COLORS.warn, COLORS.bad, "#94a3b8"], borderColor: "#191e23", borderWidth: 3 }],
       },
       options: {
         responsive: true,
@@ -1437,7 +1982,7 @@
           ["Supervisión humana", s.supervision_humana],
           ["Mes identificado / registrado", `M${s.mes_identificado} / ${s.mes_registrado ? `M${s.mes_registrado}` : "Pendiente"}`],
           ["Evaluación de riesgo", s.mes_evaluacion_riesgo ? `M${s.mes_evaluacion_riesgo}` : "Pendiente"],
-        ], `<p><strong>Controles ISO/IEC 42001 al mes ${state.mes}:</strong> Inventario ${regOk ? "cumplido" : "pendiente"} · Evaluación de riesgo ${evalOk ? "cumplida" : "pendiente"} · Supervisión humana: ${esc(s.supervision_humana)}.</p>`);
+        ], `<p><strong>Controles ISO/IEC 42001 al mes ${state.mes}:</strong> Inventario ${regOk ? "cumplido" : "pendiente"} · Evaluación de riesgo ${evalOk ? "cumplida" : "pendiente"} · Supervisión humana: ${esc(s.supervision_humana)}.</p>`, `${s.id_celula} · Corte M${state.mes}`);
       });
     });
   }
@@ -1489,6 +2034,9 @@
       "Ola 3: + 5 Transformación (Meta 24 m)",
     ];
     document.getElementById("sim-ola-label").textContent = olaLabels[ola];
+    const olaRange = document.getElementById("sim-dama-ola");
+    olaRange.style.setProperty("--range-progress", `${(ola / 3) * 100}%`);
+    olaRange.setAttribute("aria-valuetext", olaLabels[ola]);
     if (ola === 1) { dama += 0.62; cobit += 0.25; eis += 3; kpiBueno += 1; }
     else if (ola === 2) { dama += 1.28; cobit += 0.72; eis += 8; kpiBueno += 3; }
     else if (ola === 3) { dama = isoOk ? 2.63 : 2.55; cobit = Math.min(2.48, cobit + 1.05); eis = Math.min(38, eis + 12); kpiBueno = Math.min(16, kpiBueno + 5); }
@@ -1497,6 +2045,14 @@
     cobit = Math.min(2.48, Math.max(0, Math.round(cobit * 100) / 100));
     eis = Math.min(38, Math.max(0, Math.round(eis)));
     kpiBueno = Math.min(18, Math.max(0, kpiBueno));
+
+    simulatorExportRows = [
+      ["DAMA-DMBOK2", base.dama, dama, "nivel / 5"],
+      ["COBIT 2019", base.cobit, cobit, "nivel / 5"],
+      ["EIS Gobierno TI", base.eis, eis, "puntos / 62"],
+      ["KPIs en Bueno", base.kpiBueno, kpiBueno, "indicadores / 18"],
+      ["Riesgos Altos", base.riesgosAltos, riesgosAltos, "riesgos"],
+    ].map(([label, baseline, value, unit]) => [label, baseline, value, Math.round((value - baseline) * 100) / 100, unit]);
 
     const deltaHtml = (val, b, dec = 2, invert = false) => {
       const d = Math.round((val - b) * 100) / 100;
@@ -1512,6 +2068,13 @@
       <div class="sim-metric-box"><span>KPIs en Bueno</span><strong>${kpiBueno} / 18</strong>${deltaHtml(kpiBueno, base.kpiBueno, 0)}</div>
       <div class="sim-metric-box"><span>Riesgos Altos</span><strong>${riesgosAltos}</strong>${deltaHtml(riesgosAltos, base.riesgosAltos, 0, true)}</div>
     `;
+    const baselineLabels = [`${fmtNum(base.dama, 2)} / 5`, `${fmtNum(base.cobit, 2)} / 5`, `${base.eis} / 62 pts`, `${base.kpiBueno} / 18`, `${base.riesgosAltos}`];
+    document.querySelectorAll(".sim-metric-box").forEach((box, i) => {
+      const note = document.createElement("small");
+      note.className = "sim-base";
+      note.textContent = `Operación · Base: ${baselineLabels[i]}`;
+      box.appendChild(note);
+    });
 
     destroyChart("chart-simulador");
     charts["chart-simulador"] = new Chart(document.getElementById("chart-simulador"), {
@@ -1537,17 +2100,21 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` } }, x: { grid: { display: false } } },
+        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => `${fmtNum(v, 0)} %` } }, x: { grid: { display: false } } },
       },
     });
   }
 
-  function renderDecisionesTable() {
-    const all = [...D.fact_decision, ...state.customDecisions]
+  function getVisibleDecisions() {
+    return [...D.fact_decision, ...state.customDecisions]
       .filter((d) => d.mes <= state.mes || d.custom)
       .filter((d) => state.celula === "TODAS" || d.celula === "OPE" || d.celula === state.celula)
       .filter((d) => state.decFoco === "Todos" || d.foco === state.decFoco)
       .reverse();
+  }
+
+  function renderDecisionesTable() {
+    const all = getVisibleDecisions();
 
     document.getElementById("btn-clear-custom-dec").hidden = state.customDecisions.length === 0;
     const tbody = document.querySelector("#tbl-decisiones tbody");
@@ -1584,31 +2151,27 @@
     saveCustomDecisions();
     e.target.reset();
     renderDecisionesTable();
+    document.getElementById("decision-feedback").textContent = "Decisión registrada en este navegador. Puede incluirse en el CSV.";
   }
 
   function exportDecisionsCsv() {
     const all = [...D.fact_decision, ...state.customDecisions];
     const headers = ["fecha", "instancia", "foco", "celula", "responsable", "id_indicador", "id_proyecto", "justificacion", "decision"];
-    const lines = [headers.join(",")];
-    for (const d of all) lines.push(headers.map((h) => `"${String(d[h] ?? "").replace(/"/g, '""')}"`).join(","));
-    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Bitacora_Decisiones_CIO_Perficient_Mes${state.mes}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const resource = exportResource("bitacora-completa", "Bitácora completa", headers, all.map((row) => headers.map((key) => row[key] ?? "")), "Operación y 12 células · Bitácora completa (sin filtros)", "Registro completo");
+    resource.metadata.filtros_aplicados = "Ninguno · No aplica Mes, Célula ni Foco";
+    downloadResource(resource, ",");
+    document.getElementById("decision-feedback").textContent = `CSV preparado: bitácora completa (${all.length} decisiones).`;
   }
 
   // ======================================================================
   // MODALES NATIVOS <DIALOG>
   // ======================================================================
-  function openSimpleDialog(kicker, title, kvPairs, extraHtml) {
+  function openSimpleDialog(kicker, title, kvPairs, extraHtml, scope = "Operación · Base fija") {
     destroyDialogCharts();
     document.getElementById("dialog-kicker").textContent = kicker;
     document.getElementById("dialog-title").textContent = title;
     const kvHtml = kvPairs.map(([k, v]) => `<div class="kv-item"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");
-    document.getElementById("dialog-body").innerHTML = `<div class="kv-grid">${kvHtml}</div>${extraHtml || ""}`;
+    document.getElementById("dialog-body").innerHTML = `<p class="dialog-scope">${esc(scope)}</p><div class="kv-grid">${kvHtml}</div>${extraHtml || ""}`;
     document.getElementById("detail-dialog").showModal();
   }
 
@@ -1624,6 +2187,7 @@
     document.getElementById("dialog-title").textContent = ind.nombre;
 
     document.getElementById("dialog-body").innerHTML = `
+      <p class="dialog-scope">${esc(res.isOp ? "Operación" : state.celula === "TODAS" ? "12 células" : state.celula)} · Corte M${state.mes} · ${res.mesUltimo ? `Rep. M${res.mesUltimo}` : "Sin reporte"}</p>
       <div class="kv-grid">
         <div class="kv-item"><span>Valor al corte (M${state.mes})</span><strong>${esc(fmtValueWithUnit(res.valor, ind.unidad))}</strong></div>
         <div class="kv-item"><span>Meta Año 1 / Año 2</span><strong>${esc(fmtValueWithUnit(ind.meta_mes12, ind.unidad))} / ${esc(fmtValueWithUnit(ind.meta_mes24, ind.unidad))}</strong></div>
@@ -1635,12 +2199,12 @@
       <p style="margin:0;font-size:0.82rem;color:var(--ink-muted)"><strong>Fórmula:</strong> ${esc(ind.formula)} · <strong>Línea base:</strong> ${esc(ind.linea_base)} · <strong>Origen:</strong> ${esc(ind.origen)}</p>
       <div>
         <h2 style="margin:0 0 0.4rem;font-size:0.88rem;color:var(--brand)">Evolución mensual (Mes 1 a Mes ${state.mes})</h2>
-        <div class="dialog-chart-box"><canvas id="dlg-chart-trend"></canvas></div>
+        <div class="dialog-chart-box"><canvas id="dlg-chart-trend" data-indicator="${esc(idIndicador)}"></canvas></div>
       </div>
       ${ind.nivel === "Célula" ? `
         <div>
           <h2 style="margin:0 0 0.4rem;font-size:0.88rem;color:var(--brand)">Desglose por célula al corte (clic en barra para filtrar)</h2>
-          <div class="dialog-chart-box"><canvas id="dlg-chart-cells"></canvas></div>
+          <div class="dialog-chart-box"><canvas id="dlg-chart-cells" data-indicator="${esc(idIndicador)}"></canvas></div>
         </div>
       ` : ""}
     `;
@@ -1705,6 +2269,7 @@
     document.getElementById("dialog-kicker").textContent = `Proyecto PETI · ${p.id_proyecto} · Fase ${p.fase}`;
     document.getElementById("dialog-title").textContent = p.nombre;
     document.getElementById("dialog-body").innerHTML = `
+      <p class="dialog-scope">Operación · Corte M${state.mes}</p>
       <div class="kv-grid">
         <div class="kv-item"><span>Objetivo / Brecha</span><strong>${esc(p.objetivo)} · ${esc(p.brecha)}</strong></div>
         <div class="kv-item"><span>Indicador asociado</span><strong>${esc(p.id_indicador)}</strong></div>
@@ -1753,6 +2318,7 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     initControls();
+    installExportActions();
     renderAll();
   });
 })();

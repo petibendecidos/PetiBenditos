@@ -24,11 +24,12 @@
     <!-- ================================================================ -->
     <aside class="sidebar" id="app-sidebar" aria-label="Navegación y filtros del tablero">
       <div class="sidebar-brand">
-        <span class="brand-tag">Perficient Colombia · PETI 2026–2028</span>
+        <div class="brand-heading"><span class="brand-tag">Perficient <span>Colombia</span></span><button type="button" id="btn-close-sidebar" class="btn-icon mobile-only" aria-label="Cerrar navegación y filtros">×</button></div>
         <h1>Tablero CIO / CTO</h1>
-        <p class="brand-sub">Gobierno de TI, Datos e IA</p>
+        <p class="brand-sub">Gobierno de TI, Datos e IA <span>· PETI 2026–2028</span></p>
       </div>
 
+      <div class="sidebar-content">
       <nav class="sidebar-nav" aria-label="Vistas del tablero">
         <span class="sidebar-section-title">Vistas estratégicas</span>
         <div class="nav-list" role="tablist" aria-orientation="vertical" aria-label="Secciones del tablero">
@@ -58,20 +59,22 @@
       <section class="sidebar-filters" aria-label="Filtros globales en tiempo real">
         <div class="sidebar-section-row">
           <span class="sidebar-section-title">Filtros globales</span>
-          <button type="button" id="btn-reset-filters" class="btn-link-danger" hidden>Restablecer</button>
+          <button type="button" id="btn-reset-filters" class="btn-link-danger" hidden>Restablecer todo</button>
         </div>
 
-        <div class="control-group">
+        <div class="control-group month-control">
           <div class="control-label-row">
             <label for="filter-mes">Mes de corte</label>
-            <strong id="hdr-corte-label" class="corte-badge">M12 · sep 2027</strong>
+            <span id="month-position" class="month-position">12 / 12</span>
           </div>
-          <input type="range" id="filter-mes-range" min="1" max="12" step="1" value="12" aria-label="Deslizador de mes de corte">
+          <output id="hdr-corte-label" for="filter-mes filter-mes-range" class="corte-badge">M12 · sep 2027</output>
           <div class="stepper">
             <button type="button" id="btn-mes-prev" class="btn-icon" aria-label="Mes anterior">‹</button>
             <select id="filter-mes" aria-label="Seleccionar mes de corte"></select>
             <button type="button" id="btn-mes-next" class="btn-icon" aria-label="Mes siguiente">›</button>
           </div>
+          <input type="range" id="filter-mes-range" min="1" max="12" step="1" value="12" aria-label="Deslizador de mes de corte">
+          <div class="month-endpoints" aria-hidden="true"><span id="month-start">M1</span><span id="month-end">M12</span></div>
         </div>
 
         <div class="control-group">
@@ -175,28 +178,28 @@
           </div>
         </div>
 
-        <div id="active-chips" class="active-chips" aria-live="polite"></div>
+        <div class="active-filters" id="active-filters" hidden>
+          <span class="sidebar-section-title">Selección activa</span>
+          <div id="active-chips" class="active-chips" aria-live="polite"></div>
+        </div>
       </section>
 
       <footer class="sidebar-footer">
+        <button type="button" id="btn-export-center" class="btn-outline btn-full export-center-button"><span aria-hidden="true">↓</span> Exportar datos de esta vista</button>
         <button type="button" id="btn-ficha-metodologia" class="btn-outline btn-full">Fuentes y límites de datos</button>
         <p>USC · Gobierno y Servicios de TI · Equipo Firmes por la Gobernanza</p>
       </footer>
+      </div>
     </aside>
+    <button type="button" id="sidebar-backdrop" class="sidebar-backdrop" aria-label="Cerrar navegación y filtros" hidden></button>
 
     <!-- ================================================================ -->
     <!-- CONTENIDO PRINCIPAL                                              -->
     <!-- ================================================================ -->
     <div class="workspace">
-      <header class="topbar">
-        <button type="button" id="btn-toggle-sidebar" class="btn-icon mobile-only" aria-expanded="false" aria-controls="app-sidebar">☰ Filtros</button>
-        <div class="topbar-context">
-          <h2 id="view-title">1. Resumen Ejecutivo CIO / CTO</h2>
-          <p id="view-subtitle">Vista consolidada de TI, Datos e IA al corte seleccionado. Haz clic en gráficos o filas para profundizar.</p>
-        </div>
-        <div class="topbar-status">
-          <span class="status-pill" id="topbar-scope-pill">Alcance: Toda la operación · Mes 12</span>
-        </div>
+      <header class="mobile-toolbar" aria-label="Vista activa y acceso a filtros">
+        <button type="button" id="btn-toggle-sidebar" class="btn-icon mobile-only" aria-expanded="false" aria-controls="app-sidebar"><span aria-hidden="true">☰</span> Vistas y filtros</button>
+        <h2 id="view-title">Resumen ejecutivo</h2>
       </header>
 
       <main id="main-content" class="app-main">
@@ -210,7 +213,7 @@
                 <header class="card-header">
                   <div>
                     <h3>Cumplimiento de indicadores al corte (%)</h3>
-                    <p class="card-hint">Barras verdes (≥ 95 %), ámbar (71–94 %), rojas (≤ 70 %). Clic para ver hoja de vida.</p>
+                    <p class="card-hint">Bueno ≥ 95 % · Intermedio &gt; 70 % y &lt; 95 % · Bajo ≤ 70 %. Clic para ver detalle; etiquetas abreviadas en móvil.</p>
                   </div>
                 </header>
                 <div class="chart-box chart-tall">
@@ -250,7 +253,7 @@
                 <header class="card-header">
                   <div>
                     <h3>Catálogo de indicadores al corte</h3>
-                    <p class="card-hint">Marca "Por célula" indica variación directa por célula; "Operación" mide toda la operación.</p>
+                    <p class="card-hint">Alcance y último reporte por indicador. Los de Operación conservan su valor al seleccionar una célula.</p>
                   </div>
                   <span class="badge-muted" id="lbl-kpi-count">18 indicadores</span>
                 </header>
@@ -265,6 +268,7 @@
                         <th class="num">Valor</th>
                         <th class="num">Meta</th>
                         <th class="num">Cumpl.</th>
+                        <th>Reporte</th>
                         <th>Estado</th>
                       </tr>
                     </thead>
@@ -459,7 +463,7 @@
                 <header class="card-header">
                   <div>
                     <h3>Perfil DMMA DAMA-DMBOK2 (línea base 29 nov → 24 m)</h3>
-                    <p class="card-hint">Diagnóstico fijo de 11 áreas (0,83 → 2,63). Clic en un área para filtrar tablas inferiores.</p>
+                    <p class="card-hint">Diagnóstico fijo de 11 áreas (0,83 → 2,63). Clic para filtrar tablas; nombres abreviados en móvil.</p>
                   </div>
                 </header>
                 <div class="chart-box chart-tall-radar">
@@ -678,7 +682,8 @@
                 </div>
 
                 <div class="sim-results">
-                  <div class="sim-metrics" id="sim-metrics"></div>
+                  <p class="sim-results-caption">Escenario frente a línea base <span>Los cambios son proyecciones.</span></p>
+                  <div class="sim-metrics" id="sim-metrics" aria-live="polite" aria-atomic="true"></div>
                   <div class="chart-box chart-med">
                     <canvas id="chart-simulador"></canvas>
                   </div>
@@ -691,9 +696,9 @@
                 <header class="card-header">
                   <div>
                     <h3>Bitácora de decisiones del Comité Directivo y Táctico</h3>
-                    <p class="card-hint">Filtrada por Mes de corte, Célula y Foco seleccionado en la barra lateral.</p>
+                    <p class="card-hint">Consulta por Mes, Célula y Foco. El CSV incluye la bitácora completa y los registros locales.</p>
                   </div>
-                  <button type="button" id="btn-export-csv" class="btn-outline btn-sm">Exportar CSV</button>
+                  <button type="button" id="btn-export-csv" class="btn-outline btn-sm">CSV completo</button>
                 </header>
                 <div class="table-wrapper" tabindex="0" role="region" aria-label="Bitácora de decisiones del comité">
                   <table class="data-table" id="tbl-decisiones">
@@ -765,6 +770,7 @@
                     <button type="submit" class="btn-primary">Registrar en bitácora</button>
                     <button type="button" id="btn-clear-custom-dec" class="btn-link-danger" hidden>Borrar locales</button>
                   </div>
+                  <p id="decision-feedback" class="control-note" role="status"></p>
                 </form>
               </article>
             </div>
@@ -782,12 +788,53 @@
           <span id="dialog-kicker" class="dialog-kicker">Detalle</span>
           <h1 id="dialog-title">Ficha de detalle</h1>
         </div>
+        <div class="dialog-actions">
+        <button type="button" id="btn-export-detail" class="btn-outline btn-sm">↓ Ficha CSV</button>
         <form method="dialog">
           <button type="submit" class="btn-icon" aria-label="Cerrar ventana">✕</button>
         </form>
+        </div>
       </header>
       <div id="dialog-body" class="dialog-body"></div>
     </div>
   </dialog>
+
+  <dialog id="export-dialog" class="detail-dialog export-dialog" closedby="any" aria-labelledby="export-title">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <span class="dialog-kicker">Centro de exportación</span>
+          <h1 id="export-title">Datos de la vista</h1>
+        </div>
+        <form method="dialog"><button type="submit" class="btn-icon" aria-label="Cerrar exportación">✕</button></form>
+      </header>
+      <div class="dialog-body export-body">
+        <p id="export-context" class="export-context"></p>
+        <p class="control-note">Descarga los datos del corte actual. Cada archivo identifica su alcance y los filtros que le aplican. Las bases fijas y las proyecciones se indican por separado.</p>
+        <div class="export-options">
+          <div class="control-group">
+            <label for="export-delimiter">Separador del CSV</label>
+            <select id="export-delimiter"><option value=";">Punto y coma · Excel en español</option><option value=",">Coma · Otros lectores CSV</option></select>
+          </div>
+          <div class="export-format-note"><strong>UTF-8 · Coma decimal</strong><span>Con encabezados y datos de consulta.</span></div>
+        </div>
+        <div class="export-selection-bar">
+          <label><input type="checkbox" id="export-select-all" checked> Seleccionar todo</label>
+          <span id="export-selection-count"></span>
+        </div>
+        <div id="export-list" class="export-list"></div>
+        <details class="export-preview">
+          <summary>Vista previa del primer archivo seleccionado</summary>
+          <p id="export-preview-caption" class="control-note"></p>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Vista previa de la exportación"><table id="export-preview-table" class="data-table"></table></div>
+        </details>
+      </div>
+      <footer class="export-footer">
+        <p id="export-feedback" class="control-note" role="status">Selecciona los conjuntos que necesitas.</p>
+        <button type="button" id="btn-download-export" class="btn-primary">Descargar selección</button>
+      </footer>
+    </div>
+  </dialog>
+  <div id="export-toast" class="export-toast" role="status" hidden></div>
 </body>
 </html>
