@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
   <title>Tablero Estratégico CIO/CTO — Gobierno de TI, Datos e IA | Perficient Colombia</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b3a5c'/%3E%3Cpath d='M7 22V14h4v8H7zm7 0V10h4v12h-4zm7 0V16h4v6h-4z' fill='%23ffffff'/%3E%3C/svg%3E">
-  <meta name="description" content="Tablero interactivo integral de Gobierno de TI, Datos e IA para CIO/CTO — Perficient Inc., operación en Colombia (PETI 2026-2028, ISO/IEC 38500:2024, COBIT 2019, DAMA-DMBOK2 e ISO/IEC 42001).">
+  <meta name="description" content="Tablero interactivo integral de Gobierno de TI, Datos e IA para CIO/CTO — Perficient Inc., operación en Colombia.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a' stroke='%2338bdf8' stroke-width='2'/%3E%3Cpath d='M7 22V14h4v8H7zm7 0V10h4v12h-4zm7 0V16h4v6h-4z' fill='%2338bdf8'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,670 +18,763 @@
 <body>
   <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
 
-  <header class="app-header">
-    <div class="header-top">
-      <div class="brand-block">
-        <span class="brand-tag">Gobierno de TI · Datos · IA</span>
-        <h1>Tablero Estratégico Integral CIO / CTO</h1>
-        <p class="brand-sub">Perficient Inc. — Operación en Colombia · PETI 2026–2028 · ISO/IEC 38500:2024 · COBIT 2019 · DAMA-DMBOK2 · ISO/IEC 42001</p>
-      </div>
-      <div class="header-meta">
-        <div class="meta-pill">
-          <span class="meta-label">Corte activo</span>
-          <strong id="hdr-corte-label">Mes 12 · sep 2027</strong>
-        </div>
-        <button type="button" id="btn-ficha-metodologia" class="btn-outline">Fuentes y límites</button>
-      </div>
-    </div>
-
-    <!-- Barra global de filtros interactivos -->
-    <section class="control-bar" aria-label="Filtros globales del tablero">
-      <div class="control-group">
-        <label for="filter-mes">Mes de corte</label>
-        <div class="stepper">
-          <button type="button" id="btn-mes-prev" class="btn-icon" aria-label="Mes anterior">‹</button>
-          <select id="filter-mes" aria-label="Seleccionar mes de corte"></select>
-          <button type="button" id="btn-mes-next" class="btn-icon" aria-label="Mes siguiente">›</button>
-        </div>
-      </div>
-
-      <div class="control-group">
-        <span class="control-label" id="lbl-dominio">Dominio</span>
-        <div class="segmented" role="group" aria-labelledby="lbl-dominio" id="filter-dominio">
-          <button type="button" data-domain="Todos" aria-pressed="true">Todos</button>
-          <button type="button" data-domain="TI" aria-pressed="false">TI</button>
-          <button type="button" data-domain="Datos" aria-pressed="false">Datos</button>
-          <button type="button" data-domain="IA" aria-pressed="false">IA</button>
-        </div>
-      </div>
-
-      <div class="control-group">
-        <label for="filter-celula">Célula operativa</label>
-        <select id="filter-celula" aria-label="Filtrar por célula operativa"></select>
-      </div>
-
-      <div class="control-actions">
-        <div id="active-chips" class="active-chips" aria-live="polite"></div>
-        <button type="button" id="btn-reset-filters" class="btn-ghost" hidden>Restablecer filtros</button>
-      </div>
-    </section>
-
-    <!-- Navegación por vistas (Tabs accesibles en una sola fila) -->
-    <nav class="tab-bar-wrap" aria-label="Vistas del tablero estratégico">
-      <div class="tablist" role="tablist" aria-label="Secciones del tablero CIO/CTO">
-        <button type="button" role="tab" id="tab-resumen" aria-selected="true" data-panel="panel-resumen">1. Resumen Ejecutivo</button>
-        <button type="button" role="tab" id="tab-ti" aria-selected="false" data-panel="panel-ti">2. Gobierno de TI</button>
-        <button type="button" role="tab" id="tab-datos" aria-selected="false" data-panel="panel-datos">3. Gobierno de Datos (DAMA)</button>
-        <button type="button" role="tab" id="tab-ia" aria-selected="false" data-panel="panel-ia">4. Gobierno de IA (ISO 42001)</button>
-        <button type="button" role="tab" id="tab-decisiones" aria-selected="false" data-panel="panel-decisiones">5. Decisiones y Simulador</button>
-      </div>
-    </nav>
-  </header>
-
-  <main id="main-content" class="app-main">
+  <div class="app-shell">
     <!-- ================================================================ -->
-    <!-- PANEL 1: RESUMEN EJECUTIVO CIO/CTO                               -->
+    <!-- BARRA LATERAL OSCURA: NAVEGACIÓN + FILTROS CONTEXTUALES          -->
     <!-- ================================================================ -->
-    <section id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen" class="tab-panel">
-      <div class="panel-inner">
-        <div class="kpi-strip" id="resumen-cards"></div>
+    <aside class="sidebar" id="app-sidebar" aria-label="Navegación y filtros del tablero">
+      <div class="sidebar-brand">
+        <span class="brand-tag">Perficient Colombia · PETI 2026–2028</span>
+        <h1>Tablero CIO / CTO</h1>
+        <p class="brand-sub">Gobierno de TI, Datos e IA</p>
+      </div>
 
-        <div class="grid-2-wide">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Cumplimiento de indicadores al corte (%)</h2>
-                <p class="card-hint">Haz clic en cualquier barra para abrir la hoja de vida, tendencia mensual y desglose por célula.</p>
-              </div>
-              <div class="inline-filters" id="filter-estado-kpi" role="group" aria-label="Filtrar indicadores por estado">
-                <button type="button" data-state="Todos" aria-pressed="true">Todos</button>
-                <button type="button" data-state="Bueno" aria-pressed="false">Bueno</button>
-                <button type="button" data-state="Intermedio" aria-pressed="false">Intermedio</button>
-                <button type="button" data-state="Bajo" aria-pressed="false">Bajo</button>
-              </div>
-            </header>
-            <div class="chart-box chart-tall">
-              <canvas id="chart-kpi-cumplimiento" aria-label="Gráfico de barras de cumplimiento de indicadores"></canvas>
-            </div>
-          </article>
+      <nav class="sidebar-nav" aria-label="Vistas del tablero">
+        <span class="sidebar-section-title">Vistas estratégicas</span>
+        <div class="nav-list" role="tablist" aria-orientation="vertical" aria-label="Secciones del tablero">
+          <button type="button" role="tab" id="tab-resumen" aria-selected="true" data-panel="panel-resumen">
+            <span class="nav-num">01</span>
+            <span><strong>Resumen Ejecutivo</strong><small>18 KPIs · Multimarco · Alertas</small></span>
+          </button>
+          <button type="button" role="tab" id="tab-ti" aria-selected="false" data-panel="panel-ti">
+            <span class="nav-num">02</span>
+            <span><strong>Gobierno de TI</strong><small>PETI · COBIT 2019 · Riesgos</small></span>
+          </button>
+          <button type="button" role="tab" id="tab-datos" aria-selected="false" data-panel="panel-datos">
+            <span class="nav-num">03</span>
+            <span><strong>Gobierno de Datos</strong><small>DAMA-DMBOK2 · Ley 1581</small></span>
+          </button>
+          <button type="button" role="tab" id="tab-ia" aria-selected="false" data-panel="panel-ia">
+            <span class="nav-num">04</span>
+            <span><strong>Gobierno de IA</strong><small>ISO 42001 · 50 sistemas</small></span>
+          </button>
+          <button type="button" role="tab" id="tab-decisiones" aria-selected="false" data-panel="panel-decisiones">
+            <span class="nav-num">05</span>
+            <span><strong>Decisiones y Simulador</strong><small>Escenarios · Bitácora CSV</small></span>
+          </button>
+        </div>
+      </nav>
 
-          <div class="stack-col">
-            <article class="card">
-              <header class="card-header">
-                <div>
-                  <h2>Madurez multimarco: línea base vs. meta (24 meses)</h2>
-                  <p class="card-hint">Escala normalizada 0–100 %. Clic en una barra para ver el hallazgo y fuente del diagnóstico.</p>
-                </div>
-              </header>
-              <div class="chart-box chart-med">
-                <canvas id="chart-marcos" aria-label="Comparativo de madurez en seis marcos"></canvas>
-              </div>
-            </article>
+      <section class="sidebar-filters" aria-label="Filtros globales en tiempo real">
+        <div class="sidebar-section-row">
+          <span class="sidebar-section-title">Filtros globales</span>
+          <button type="button" id="btn-reset-filters" class="btn-link-danger" hidden>Restablecer</button>
+        </div>
 
-            <article class="card">
-              <header class="card-header">
-                <div>
-                  <h2>Indicadores por tarea ISO/IEC 38500:2024</h2>
-                  <p class="card-hint">Clic en una tarea (Evaluar, Dirigir, Monitorear, Involucrar) para filtrar la tabla.</p>
-                </div>
-              </header>
-              <div class="chart-box chart-short">
-                <canvas id="chart-iso-tareas" aria-label="Indicadores agrupados por tarea ISO 38500"></canvas>
-              </div>
-            </article>
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="filter-mes">Mes de corte</label>
+            <strong id="hdr-corte-label" class="corte-badge">M12 · sep 2027</strong>
+          </div>
+          <input type="range" id="filter-mes-range" min="1" max="12" step="1" value="12" aria-label="Deslizador de mes de corte">
+          <div class="stepper">
+            <button type="button" id="btn-mes-prev" class="btn-icon" aria-label="Mes anterior">‹</button>
+            <select id="filter-mes" aria-label="Seleccionar mes de corte"></select>
+            <button type="button" id="btn-mes-next" class="btn-icon" aria-label="Mes siguiente">›</button>
           </div>
         </div>
 
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Catálogo de indicadores al corte</h2>
-                <p class="card-hint">Clic en una fila para ver fórmula, evolución histórica y proyecto correctivo.</p>
-              </div>
-              <span class="badge-muted" id="lbl-kpi-count">18 indicadores</span>
-            </header>
-            <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de indicadores al corte">
-              <table class="data-table" id="tbl-resumen-kpis">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Indicador</th>
-                    <th>Dom.</th>
-                    <th class="num">Valor</th>
-                    <th class="num">Meta</th>
-                    <th class="num">Cumpl.</th>
-                    <th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Alertas accionables y decisiones recientes</h2>
-                <p class="card-hint">Desviaciones que requieren decisión del Comité Directivo o Táctico al mes seleccionado.</p>
-              </div>
-              <button type="button" id="btn-go-simulador" class="btn-outline btn-sm">Ir al simulador →</button>
-            </header>
-            <div id="resumen-alertas" class="alerts-list"></div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- PANEL 2: GOBIERNO DE TI (PETI + COBIT 2019 + SEGURIDAD)          -->
-    <!-- ================================================================ -->
-    <section id="panel-ti" role="tabpanel" aria-labelledby="tab-ti" class="tab-panel" hidden>
-      <div class="panel-inner">
-        <div class="kpi-strip" id="ti-cards"></div>
-
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Curva S del portafolio PETI (25 proyectos)</h2>
-                <p class="card-hint">Proyectos terminados acumulados: planificado frente a real hasta el mes de corte.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-med">
-              <canvas id="chart-peti-curva"></canvas>
-            </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Capacidad COBIT 2019 por dominio (40 objetivos)</h2>
-                <p class="card-hint">Clic en un dominio (EDM, APO, BAI, DSS, MEA) para filtrar los 40 objetivos.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-med">
-              <canvas id="chart-cobit-dominios"></canvas>
-            </div>
-          </article>
+        <div class="control-group">
+          <label for="filter-celula">Célula operativa</label>
+          <select id="filter-celula" aria-label="Filtrar por célula operativa"></select>
+          <small class="control-note" id="celula-scope-note">Muestra toda la operación (12 células).</small>
         </div>
 
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>MTTR de vulnerabilidades críticas por célula (KPI-05)</h2>
-                <p class="card-hint">Meta Año 1: 72 h. Clic en una célula para aplicar filtro global por célula.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-med">
-              <canvas id="chart-vuln-celula"></canvas>
+        <!-- Filtros propios según la vista activa (nunca controles muertos) -->
+        <div class="contextual-filters" id="ctx-filters-resumen">
+          <span class="sidebar-section-title">Filtros de Resumen</span>
+          <div class="control-group">
+            <span class="control-label" id="lbl-dominio">Dominio</span>
+            <div class="segmented" role="group" aria-labelledby="lbl-dominio" id="filter-dominio">
+              <button type="button" data-domain="Todos" aria-pressed="true">Todos</button>
+              <button type="button" data-domain="TI" aria-pressed="false">TI</button>
+              <button type="button" data-domain="Datos" aria-pressed="false">Datos</button>
+              <button type="button" data-domain="IA" aria-pressed="false">IA</button>
             </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Vulnerabilidades detectadas por mes y severidad</h2>
-                <p class="card-hint">Serie acumulada hasta el corte (total del escenario: 2.531 hallazgos).</p>
-              </div>
-            </header>
-            <div class="chart-box chart-med">
-              <canvas id="chart-vuln-mes"></canvas>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Estado del indicador</span>
+            <div class="pill-grid" id="filter-estado-kpi" role="group" aria-label="Filtrar indicadores por estado">
+              <button type="button" data-state="Todos" aria-pressed="true">Todos</button>
+              <button type="button" data-state="Bueno" aria-pressed="false">Bueno</button>
+              <button type="button" data-state="Intermedio" aria-pressed="false">Intermedio</button>
+              <button type="button" data-state="Bajo" aria-pressed="false">Bajo</button>
             </div>
-          </article>
+          </div>
         </div>
 
-        <article class="card">
-          <header class="card-header">
-            <div>
-              <h2>Portafolio de proyectos del PETI Colombia v1.0</h2>
-              <p class="card-hint">Clic en un proyecto para ver su avance mensual, brecha asociada y decisiones vinculadas.</p>
-            </div>
-            <div class="inline-filters" id="filter-proyecto-estado" role="group" aria-label="Filtrar proyectos por estado">
+        <div class="contextual-filters" id="ctx-filters-ti" hidden>
+          <span class="sidebar-section-title">Filtros de Gobierno de TI</span>
+          <div class="control-group">
+            <span class="control-label">Estado de proyectos PETI</span>
+            <div class="pill-grid" id="filter-proyecto-estado" role="group" aria-label="Filtrar proyectos por estado">
               <button type="button" data-pstate="Todos" aria-pressed="true">Todos</button>
               <button type="button" data-pstate="Terminado" aria-pressed="false">Terminados</button>
               <button type="button" data-pstate="Atrasado" aria-pressed="false">Atrasados</button>
-              <button type="button" data-pstate="En ejecución" aria-pressed="false">En ejecución</button>
+              <button type="button" data-pstate="En ejecución" aria-pressed="false">En ejec.</button>
               <button type="button" data-pstate="Pendiente" aria-pressed="false">Pendientes</button>
             </div>
-          </header>
-          <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de proyectos del PETI">
-            <table class="data-table" id="tbl-proyectos">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Proyecto</th>
-                  <th>Fase</th>
-                  <th>Objetivo</th>
-                  <th>Responsable</th>
-                  <th class="num">Plan %</th>
-                  <th class="num">Real %</th>
-                  <th>Estado al corte</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
           </div>
-        </article>
-
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Objetivos COBIT 2019 y exposición al riesgo</h2>
-                <p class="card-hint">Haz clic en el gráfico COBIT o usa los filtros rápidos para auditar los 40 objetivos.</p>
-              </div>
-              <div class="inline-filters" id="filter-cobit-quick">
-                <button type="button" data-cfilter="Todos" aria-pressed="true">Todos (40)</button>
-                <button type="button" data-cfilter="Alto" aria-pressed="false">Riesgo alto (11)</button>
-                <button type="button" data-cfilter="SinResp" aria-pressed="false">Sin responsable (24)</button>
-              </div>
-            </header>
-            <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de objetivos COBIT 2019">
-              <table class="data-table" id="tbl-cobit">
-                <thead>
-                  <tr>
-                    <th>Código</th>
-                    <th>Objetivo COBIT 2019</th>
-                    <th class="num">Riesgo</th>
-                    <th class="num">Act.</th>
-                    <th class="num">Obj.</th>
-                    <th>Responsable</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
+          <div class="control-group">
+            <span class="control-label">Foco COBIT 2019 (40 obj.)</span>
+            <div class="pill-grid" id="filter-cobit-quick">
+              <button type="button" data-cfilter="Todos" aria-pressed="true">Todos (40)</button>
+              <button type="button" data-cfilter="Alto" aria-pressed="false">Riesgo alto (11)</button>
+              <button type="button" data-cfilter="SinResp" aria-pressed="false">Sin resp. (24)</button>
             </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Matriz de riesgos de TI (R01 a R08)</h2>
-                <p class="card-hint">Evolución del nivel inicial del PETI frente al corte del mes 12.</p>
-              </div>
-            </header>
-            <div class="table-wrapper" tabindex="0" role="region" aria-label="Matriz de riesgos de TI">
-              <table class="data-table" id="tbl-riesgos">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Riesgo</th>
-                    <th>Inicial</th>
-                    <th>Al corte</th>
-                    <th>Proyectos</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- PANEL 3: GOBIERNO DE DATOS (DAMA-DMBOK2 + LEY 1581)              -->
-    <!-- ================================================================ -->
-    <section id="panel-datos" role="tabpanel" aria-labelledby="tab-datos" class="tab-panel" hidden>
-      <div class="panel-inner">
-        <div class="kpi-strip" id="datos-cards"></div>
-
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Perfil de madurez DAMA-DMBOK2 (11 áreas)</h2>
-                <p class="card-hint">Línea base actual (0,83) frente a meta a 24 meses (2,63). Clic en un área para filtrar reactivos e iniciativas.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-tall-radar">
-              <canvas id="chart-dama-radar"></canvas>
-            </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Brecha de madurez por área DAMA</h2>
-                <p class="card-hint">Rojo: Crítico (≥ 1,50) · Ámbar: Prioritario (0,75–1,49). Clic en una barra para filtrar.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-tall-radar">
-              <canvas id="chart-dama-brechas"></canvas>
-            </div>
-          </article>
-        </div>
-
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Solicitudes de titulares — Ley 1581 de 2012 (DAT-01)</h2>
-                <p class="card-hint">Consultas y reclamos respondidos en plazo frente a fuera de plazo por mes.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-med">
-              <canvas id="chart-titulares"></canvas>
-            </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Hoja de ruta DMMA por olas de ejecución (18 iniciativas)</h2>
-                <p class="card-hint">Priorización automática: (Impacto × Brecha) / Esfuerzo.</p>
-              </div>
-              <div class="inline-filters" id="filter-dama-ola">
-                <button type="button" data-ola="Todas" aria-pressed="true">Todas (18)</button>
-                <button type="button" data-ola="Q1" aria-pressed="false">Q1 Quick Win</button>
-                <button type="button" data-ola="Q2-Q3" aria-pressed="false">Q2–Q3 Estructural</button>
-                <button type="button" data-ola="Q4-Q6" aria-pressed="false">Q4–Q6 Transf.</button>
-              </div>
-            </header>
-            <div class="table-wrapper" tabindex="0" role="region" aria-label="Hoja de ruta DMMA">
-              <table class="data-table" id="tbl-dama-ruta">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Área</th>
-                    <th>Iniciativa</th>
-                    <th class="num">Pri.</th>
-                    <th>Ola</th>
-                    <th>Sponsor</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </article>
-        </div>
-
-        <article class="card">
-          <header class="card-header">
-            <div>
-              <h2>Explorador de reactivos DMMA (44 criterios auditados)</h2>
-              <p class="card-hint">Filtra por área haciendo clic en el radar o busca por texto/evidencia (PUB-, PRV-001, BRE-).</p>
-            </div>
-            <div class="search-controls">
-              <select id="filter-dama-area" aria-label="Filtrar por área DAMA"></select>
-              <input type="search" id="search-dama" placeholder="Buscar criterio o evidencia..." aria-label="Buscar en los 44 reactivos DMMA">
-            </div>
-          </header>
-          <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de 44 reactivos DMMA">
-            <table class="data-table" id="tbl-dama-reactivos">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Área</th>
-                  <th>Dimensión</th>
-                  <th class="num">Act.</th>
-                  <th class="num">Obj.</th>
-                  <th class="num">Brecha</th>
-                  <th>Evidencia verificada y hallazgos</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
           </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- PANEL 4: GOBIERNO DE IA (ISO/IEC 42001 + NIST AI RMF)            -->
-    <!-- ================================================================ -->
-    <section id="panel-ia" role="tabpanel" aria-labelledby="tab-ia" class="tab-panel" hidden>
-      <div class="panel-inner">
-        <div class="kpi-strip" id="ia-cards"></div>
-
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Embudo de gobernanza de sistemas de IA (ISO/IEC 42001)</h2>
-                <p class="card-hint">Conteo dinámico al corte y célula seleccionada: desde identificación hasta evaluación de riesgo.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-med">
-              <canvas id="chart-ia-embudo"></canvas>
-            </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Exposición por nivel de riesgo y uso de datos personales</h2>
-                <p class="card-hint">Clic en una barra de riesgo (Alto, Medio, Bajo) para filtrar el inventario de sistemas de IA.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-med">
-              <canvas id="chart-ia-riesgo"></canvas>
-            </div>
-          </article>
         </div>
 
-        <div class="grid-2-eq">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Distribución por tipo de sistema de IA</h2>
-                <p class="card-hint">Asistentes de código, RAG, automatización y agentes conversacionales en la operación.</p>
-              </div>
-            </header>
-            <div class="chart-box chart-short">
-              <canvas id="chart-ia-tipo"></canvas>
+        <div class="contextual-filters" id="ctx-filters-datos" hidden>
+          <span class="sidebar-section-title">Filtros de Datos (DAMA)</span>
+          <div class="control-group">
+            <label for="filter-dama-area">Área DAMA-DMBOK2</label>
+            <select id="filter-dama-area" aria-label="Filtrar por área DAMA"></select>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Ola hoja de ruta</span>
+            <div class="pill-grid" id="filter-dama-ola">
+              <button type="button" data-ola="Todas" aria-pressed="true">Todas (18)</button>
+              <button type="button" data-ola="Q1" aria-pressed="false">Q1 Quick Win</button>
+              <button type="button" data-ola="Q2-Q3" aria-pressed="false">Q2–Q3 Estruct.</button>
+              <button type="button" data-ola="Q4-Q6" aria-pressed="false">Q4–Q6 Transf.</button>
             </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Hallazgos críticos de gobierno de IA</h2>
-                <p class="card-hint">Inconsistencias y brechas detectadas al cruzar el inventario con el PETI Colombia v1.0.</p>
-              </div>
-            </header>
-            <div id="ia-hallazgos" class="alerts-list"></div>
-          </article>
+          </div>
+          <div class="control-group">
+            <label for="search-dama">Buscar en 44 reactivos</label>
+            <input type="search" id="search-dama" placeholder="Ej. Ley 1581, PUB-002..." aria-label="Buscar en los 44 reactivos DMMA">
+          </div>
         </div>
 
-        <article class="card">
-          <header class="card-header">
-            <div>
-              <h2>Inventario trazable de sistemas de IA</h2>
-              <p class="card-hint">Clic en un sistema para revisar su lista de verificación ISO/IEC 42001 y NIST AI RMF.</p>
-            </div>
-            <div class="inline-filters" id="filter-ia-riesgo">
+        <div class="contextual-filters" id="ctx-filters-ia" hidden>
+          <span class="sidebar-section-title">Filtros de Gobierno de IA</span>
+          <div class="control-group">
+            <span class="control-label">Exposición de sistemas IA</span>
+            <div class="pill-grid" id="filter-ia-riesgo">
               <button type="button" data-iarisk="Todos" aria-pressed="true">Todos</button>
               <button type="button" data-iarisk="Alto" aria-pressed="false">Riesgo Alto</button>
               <button type="button" data-iarisk="SinEval" aria-pressed="false">Sin eval. riesgo</button>
-              <button type="button" data-iarisk="DatosPers" aria-pressed="false">Con datos personales</button>
-            </div>
-          </header>
-          <div class="table-wrapper" tabindex="0" role="region" aria-label="Inventario de sistemas de IA">
-            <table class="data-table" id="tbl-sistemas-ia">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Célula</th>
-                  <th>Tipo</th>
-                  <th>Origen</th>
-                  <th>Riesgo</th>
-                  <th>Datos pers.</th>
-                  <th>Supervisión</th>
-                  <th>Estado al corte</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- PANEL 5: CENTRO DE DECISIONES Y SIMULADOR CIO/CTO                -->
-    <!-- ================================================================ -->
-    <section id="panel-decisiones" role="tabpanel" aria-labelledby="tab-decisiones" class="tab-panel" hidden>
-      <div class="panel-inner">
-        <article class="card simulator-card">
-          <header class="card-header">
-            <div>
-              <h2>Simulador de decisiones estratégicas ("¿Qué pasa si...?")</h2>
-              <p class="card-hint">Activa o desactiva decisiones del Comité Directivo respaldadas por los análisis de sensibilidad del repositorio para evaluar su impacto en tiempo real.</p>
-            </div>
-            <button type="button" id="btn-sim-reset" class="btn-outline btn-sm">Volver a línea base</button>
-          </header>
-
-          <div class="sim-layout">
-            <div class="sim-controls">
-              <div class="sim-toggle">
-                <label class="switch-row">
-                  <input type="checkbox" id="sim-iso27001" checked>
-                  <span>
-                    <strong>Certificación ISO/IEC 27001:2022 vigente (P1.1)</strong>
-                    <small>Desmarcar simula vencimiento sin recertificación (sensibilidad PUB-002: COBIT 1,23→1,13 · EIS 21→19 · DMMA 0,83→0,81).</small>
-                  </span>
-                </label>
-              </div>
-
-              <div class="sim-toggle">
-                <label class="switch-row">
-                  <input type="checkbox" id="sim-adelantar-p28">
-                  <span>
-                    <strong>Adelantar P2.8 (Comité Directivo y Gobierno) a Fase 1</strong>
-                    <small>Desbloquea 7 de 11 objetivos COBIT de riesgo alto, suma +9 pts en EIS y habilita la regla de dependencia DAMA.</small>
-                  </span>
-                </label>
-              </div>
-
-              <div class="sim-toggle">
-                <label class="switch-row">
-                  <input type="checkbox" id="sim-choque-mttr">
-                  <span>
-                    <strong>Plan de choque DevSecOps (P2.2 + P2.3) y rotación (P2.1)</strong>
-                    <small>Reduce MTTR crítico (KPI-05: 217,9 h → 64 h), sube rotación (KPI-10: 33,2 % → 55 %) y rebaja riesgos R03 y R06 de Alto a Medio.</small>
-                  </span>
-                </label>
-              </div>
-
-              <div class="sim-slider-box">
-                <label for="sim-dama-ola">
-                  <strong>Ejecución de la hoja de ruta DMMA (DAMA-DMBOK2)</strong>
-                  <span id="sim-ola-label" class="badge-navy">Línea base actual (0,83)</span>
-                </label>
-                <input type="range" id="sim-dama-ola" min="0" max="3" step="1" value="0">
-                <div class="slider-ticks">
-                  <span>0: Línea base</span>
-                  <span>1: + Q1 Quick Wins</span>
-                  <span>2: + Q2–Q3 Estructural</span>
-                  <span>3: + Q4–Q6 Meta 24 m</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="sim-results">
-              <div class="sim-metrics" id="sim-metrics"></div>
-              <div class="chart-box chart-med">
-                <canvas id="chart-simulador"></canvas>
-              </div>
+              <button type="button" data-iarisk="DatosPers" aria-pressed="false">Con datos pers.</button>
             </div>
           </div>
-        </article>
-
-        <div class="grid-2-wide">
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Bitácora de decisiones del Comité Directivo y Táctico</h2>
-                <p class="card-hint">16 decisiones del ciclo (meses 1–12) más las decisiones que registres en esta sesión.</p>
-              </div>
-              <button type="button" id="btn-export-csv" class="btn-outline btn-sm">Exportar bitácora CSV</button>
-            </header>
-            <div class="table-wrapper" tabindex="0" role="region" aria-label="Bitácora de decisiones del comité">
-              <table class="data-table" id="tbl-decisiones">
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Instancia</th>
-                    <th>Foco</th>
-                    <th>Célula</th>
-                    <th>Decisión y justificación</th>
-                    <th>Resp.</th>
-                    <th>Ref.</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </article>
-
-          <article class="card">
-            <header class="card-header">
-              <div>
-                <h2>Registrar nueva decisión ejecutiva</h2>
-                <p class="card-hint">Documenta una decisión del CIO/CTO vinculada a un indicador o proyecto (se guarda localmente y se exporta en el CSV).</p>
-              </div>
-            </header>
-            <form id="form-decision" class="decision-form">
-              <div class="form-row">
-                <label for="dec-instancia">Instancia</label>
-                <select id="dec-instancia" required>
-                  <option value="Comité Directivo">Comité Directivo</option>
-                  <option value="Comité Táctico">Comité Táctico</option>
-                </select>
-              </div>
-              <div class="form-row">
-                <label for="dec-foco">Foco estratégico</label>
-                <select id="dec-foco" required>
-                  <option value="Estrategia">Estrategia</option>
-                  <option value="Riesgo">Riesgo</option>
-                  <option value="Priorización">Priorización</option>
-                  <option value="Desempeño">Desempeño</option>
-                  <option value="Gobierno de Datos">Gobierno de Datos</option>
-                  <option value="Gobierno de IA">Gobierno de IA</option>
-                </select>
-              </div>
-              <div class="form-row-2">
-                <div class="form-row">
-                  <label for="dec-indicador">Indicador</label>
-                  <select id="dec-indicador"></select>
-                </div>
-                <div class="form-row">
-                  <label for="dec-proyecto">Proyecto</label>
-                  <select id="dec-proyecto"></select>
-                </div>
-              </div>
-              <div class="form-row">
-                <label for="dec-responsable">Responsable</label>
-                <input type="text" id="dec-responsable" placeholder="Ej. CTO, CISO, DevSecOps" required>
-              </div>
-              <div class="form-row">
-                <label for="dec-justificacion">Hallazgo / justificación</label>
-                <textarea id="dec-justificacion" rows="2" placeholder="Evidencia del tablero que motiva la decisión..." required></textarea>
-              </div>
-              <div class="form-row">
-                <label for="dec-texto">Decisión aprobada</label>
-                <textarea id="dec-texto" rows="2" placeholder="Acción concreta, plazo y criterio de cierre..." required></textarea>
-              </div>
-              <div class="form-actions">
-                <button type="submit" class="btn-primary">Registrar en bitácora</button>
-                <button type="button" id="btn-clear-custom-dec" class="btn-ghost btn-sm" hidden>Borrar registros locales</button>
-              </div>
-            </form>
-          </article>
         </div>
-      </div>
-    </section>
-  </main>
 
-  <footer class="app-footer">
-    <p><strong>Perficient Inc. — Operación en Colombia</strong> · Trabajo académico de Gobierno y Servicios de TI (Universidad Santiago de Cali, docente Jair Sanclemente Castro) · Equipo Firmes por la Gobernanza (J. M. Salas, L. A. De Avila, N. Chávez, J. P. Sotelo, J. E. Aldana).</p>
-    <p class="footer-note">Datos de diagnósticos basados en fuentes públicas verificadas (PUB-001 a PUB-035) y entrevistas anonimizadas (PRV-001). Series mensuales operativas sintéticas reproducibles (semilla 38500).</p>
-  </footer>
+        <div class="contextual-filters" id="ctx-filters-decisiones" hidden>
+          <span class="sidebar-section-title">Filtros de Bitácora</span>
+          <div class="control-group">
+            <label for="filter-dec-foco">Foco de decisión</label>
+            <select id="filter-dec-foco" aria-label="Filtrar bitácora por foco">
+              <option value="Todos">Todos los focos</option>
+              <option value="Estrategia">Estrategia</option>
+              <option value="Riesgo">Riesgo</option>
+              <option value="Priorización">Priorización</option>
+              <option value="Desempeño">Desempeño</option>
+              <option value="Gobierno de Datos">Gobierno de Datos</option>
+              <option value="Gobierno de IA">Gobierno de IA</option>
+            </select>
+          </div>
+        </div>
 
-  <!-- Modal nativo <dialog> para drill-down (Hoja de Vida de KPI / Proyecto / Sistema IA / Marco / Metodología) -->
+        <div id="active-chips" class="active-chips" aria-live="polite"></div>
+      </section>
+
+      <footer class="sidebar-footer">
+        <button type="button" id="btn-ficha-metodologia" class="btn-outline btn-full">Fuentes y límites de datos</button>
+        <p>USC · Gobierno y Servicios de TI · Equipo Firmes por la Gobernanza</p>
+      </footer>
+    </aside>
+
+    <!-- ================================================================ -->
+    <!-- CONTENIDO PRINCIPAL                                              -->
+    <!-- ================================================================ -->
+    <div class="workspace">
+      <header class="topbar">
+        <button type="button" id="btn-toggle-sidebar" class="btn-icon mobile-only" aria-expanded="false" aria-controls="app-sidebar">☰ Filtros</button>
+        <div class="topbar-context">
+          <h2 id="view-title">1. Resumen Ejecutivo CIO / CTO</h2>
+          <p id="view-subtitle">Vista consolidada de TI, Datos e IA al corte seleccionado. Haz clic en gráficos o filas para profundizar.</p>
+        </div>
+        <div class="topbar-status">
+          <span class="status-pill" id="topbar-scope-pill">Alcance: Toda la operación · Mes 12</span>
+        </div>
+      </header>
+
+      <main id="main-content" class="app-main">
+        <!-- PANEL 1: RESUMEN EJECUTIVO -->
+        <section id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen" class="tab-panel">
+          <div class="panel-inner">
+            <div class="kpi-strip" id="resumen-cards"></div>
+
+            <div class="grid-2-wide">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Cumplimiento de indicadores al corte (%)</h3>
+                    <p class="card-hint">Barras verdes (≥ 95 %), ámbar (71–94 %), rojas (≤ 70 %). Clic para ver hoja de vida.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-tall">
+                  <canvas id="chart-kpi-cumplimiento" aria-label="Gráfico de barras de cumplimiento de indicadores"></canvas>
+                </div>
+              </article>
+
+              <div class="stack-col">
+                <article class="card">
+                  <header class="card-header">
+                    <div>
+                      <h3>Madurez multimarco: línea base vs. meta (24 m)</h3>
+                      <p class="card-hint">Diagnósticos fijos del curso (0–100 %). Clic en barra para ver hallazgo.</p>
+                    </div>
+                  </header>
+                  <div class="chart-box chart-med">
+                    <canvas id="chart-marcos" aria-label="Comparativo de madurez en seis marcos"></canvas>
+                  </div>
+                </article>
+
+                <article class="card">
+                  <header class="card-header">
+                    <div>
+                      <h3>Indicadores por tarea ISO/IEC 38500:2024</h3>
+                      <p class="card-hint">Clic en una tarea (Evaluar, Dirigir, Monitorear, Involucrar) para filtrar.</p>
+                    </div>
+                  </header>
+                  <div class="chart-box chart-short">
+                    <canvas id="chart-iso-tareas" aria-label="Indicadores agrupados por tarea ISO 38500"></canvas>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Catálogo de indicadores al corte</h3>
+                    <p class="card-hint">Marca "Por célula" indica variación directa por célula; "Operación" mide toda la operación.</p>
+                  </div>
+                  <span class="badge-muted" id="lbl-kpi-count">18 indicadores</span>
+                </header>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de indicadores al corte">
+                  <table class="data-table" id="tbl-resumen-kpis">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Indicador</th>
+                        <th>Dom.</th>
+                        <th>Alcance</th>
+                        <th class="num">Valor</th>
+                        <th class="num">Meta</th>
+                        <th class="num">Cumpl.</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Alertas accionables y decisiones recientes</h3>
+                    <p class="card-hint">Desviaciones que habilitan decisiones del Comité al mes seleccionado.</p>
+                  </div>
+                  <button type="button" id="btn-go-simulador" class="btn-outline btn-sm">Abrir simulador →</button>
+                </header>
+                <div id="resumen-alertas" class="alerts-list"></div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 2: GOBIERNO DE TI -->
+        <section id="panel-ti" role="tabpanel" aria-labelledby="tab-ti" class="tab-panel" hidden>
+          <div class="panel-inner">
+            <div class="kpi-strip" id="ti-cards"></div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Curva S del portafolio PETI (25 proyectos)</h3>
+                    <p class="card-hint">Proyectos terminados acumulados hasta el mes de corte: plan frente a real.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-peti-curva"></canvas>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Capacidad COBIT 2019 por dominio (diagnóstico base)</h3>
+                    <p class="card-hint">Clic en un dominio (EDM, APO, BAI, DSS, MEA) para filtrar los 40 objetivos.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-cobit-dominios"></canvas>
+                </div>
+              </article>
+            </div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>MTTR de vulnerabilidades críticas por célula (KPI-05)</h3>
+                    <p class="card-hint">Meta Año 1: 72 h. Clic en cualquier barra para filtrar todo el tablero por esa célula.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-vuln-celula"></canvas>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Vulnerabilidades detectadas por mes y severidad</h3>
+                    <p class="card-hint">Dinámico por Mes de corte y Célula seleccionada (2.531 hallazgos totales).</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-vuln-mes"></canvas>
+                </div>
+              </article>
+            </div>
+
+            <article class="card">
+              <header class="card-header">
+                <div>
+                  <h3>Portafolio de proyectos del PETI Colombia v1.0</h3>
+                  <p class="card-hint">Avance y estado al mes de corte seleccionado. Clic en fila para ver curva mensual.</p>
+                </div>
+                <span class="badge-muted" id="lbl-proy-count">25 proyectos</span>
+              </header>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de proyectos del PETI">
+                <table class="data-table" id="tbl-proyectos">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Proyecto</th>
+                      <th>Fase</th>
+                      <th>Objetivo</th>
+                      <th>Responsable</th>
+                      <th class="num">Plan %</th>
+                      <th class="num">Real %</th>
+                      <th>Estado al corte</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Objetivos COBIT 2019 y exposición al riesgo</h3>
+                    <p class="card-hint">Filtra desde el gráfico de barras o desde los botones laterales.</p>
+                  </div>
+                  <span class="badge-muted" id="lbl-cobit-count">40 objetivos</span>
+                </header>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de objetivos COBIT 2019">
+                  <table class="data-table" id="tbl-cobit">
+                    <thead>
+                      <tr>
+                        <th>Código</th>
+                        <th>Objetivo COBIT 2019</th>
+                        <th class="num">Riesgo</th>
+                        <th class="num">Act.</th>
+                        <th class="num">Obj.</th>
+                        <th>Responsable</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Matriz de riesgos de TI (R01 a R08)</h3>
+                    <p class="card-hint">Nivel inicial del PETI frente al estado al corte. Clic para tratamiento.</p>
+                  </div>
+                </header>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Matriz de riesgos de TI">
+                  <table class="data-table" id="tbl-riesgos">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Riesgo</th>
+                        <th>Inicial</th>
+                        <th>Al corte</th>
+                        <th>Proyectos</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 3: GOBIERNO DE DATOS -->
+        <section id="panel-datos" role="tabpanel" aria-labelledby="tab-datos" class="tab-panel" hidden>
+          <div class="panel-inner">
+            <div class="kpi-strip" id="datos-cards"></div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Solicitudes de titulares — Ley 1581 (DAT-01)</h3>
+                    <p class="card-hint">Dinámico por Mes de corte: respuestas en plazo frente a fuera de plazo.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-titulares"></canvas>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Evolución trimestral de Datos (DAT-02 y DAT-03)</h3>
+                    <p class="card-hint">Dinámico por Mes de corte: clasificación de activos y registro de transferencias.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-datos-tendencia"></canvas>
+                </div>
+              </article>
+            </div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Perfil DMMA DAMA-DMBOK2 (línea base 29 nov → 24 m)</h3>
+                    <p class="card-hint">Diagnóstico fijo de 11 áreas (0,83 → 2,63). Clic en un área para filtrar tablas inferiores.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-tall-radar">
+                  <canvas id="chart-dama-radar"></canvas>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Brecha de madurez por área DAMA</h3>
+                    <p class="card-hint">Rojo: Crítico (≥ 1,50) · Ámbar: Prioritario. Clic en una barra para filtrar reactivos y ruta.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-tall-radar">
+                  <canvas id="chart-dama-brechas"></canvas>
+                </div>
+              </article>
+            </div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Hoja de ruta DMMA (18 iniciativas en 3 olas)</h3>
+                    <p class="card-hint">Prioridad = (Impacto × Brecha) / Esfuerzo.</p>
+                  </div>
+                  <span class="badge-muted" id="lbl-dama-ruta-count">18 iniciativas</span>
+                </header>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Hoja de ruta DMMA">
+                  <table class="data-table" id="tbl-dama-ruta">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Área</th>
+                        <th>Iniciativa</th>
+                        <th class="num">Pri.</th>
+                        <th>Ola</th>
+                        <th>Sponsor</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Reactivos DMMA auditados (44 criterios)</h3>
+                    <p class="card-hint">Filtra desde el radar/barras o usa el buscador lateral.</p>
+                  </div>
+                  <span class="badge-muted" id="lbl-dama-react-count">44 criterios</span>
+                </header>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de 44 reactivos DMMA">
+                  <table class="data-table" id="tbl-dama-reactivos">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Área</th>
+                        <th class="num">Act.</th>
+                        <th class="num">Obj.</th>
+                        <th class="num">Brecha</th>
+                        <th>Evidencia verificada</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 4: GOBIERNO DE IA -->
+        <section id="panel-ia" role="tabpanel" aria-labelledby="tab-ia" class="tab-panel" hidden>
+          <div class="panel-inner">
+            <div class="kpi-strip" id="ia-cards"></div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Embudo de gobernanza de sistemas de IA (ISO/IEC 42001)</h3>
+                    <p class="card-hint">Dinámico por Mes de corte y Célula seleccionada.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-ia-embudo"></canvas>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Exposición por riesgo y uso de datos personales</h3>
+                    <p class="card-hint">Clic en barra (Alto, Medio, Bajo) para filtrar la tabla de sistemas.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-med">
+                  <canvas id="chart-ia-riesgo"></canvas>
+                </div>
+              </article>
+            </div>
+
+            <div class="grid-2-eq">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Distribución por tipo de sistema de IA</h3>
+                    <p class="card-hint">Sistemas identificados hasta el corte y célula seleccionada.</p>
+                  </div>
+                </header>
+                <div class="chart-box chart-short">
+                  <canvas id="chart-ia-tipo"></canvas>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Hallazgos de gobierno de IA al corte</h3>
+                    <p class="card-hint">Alertas dinámicas para el Comité de IA y el CISO.</p>
+                  </div>
+                </header>
+                <div id="ia-hallazgos" class="alerts-list"></div>
+              </article>
+            </div>
+
+            <article class="card">
+              <header class="card-header">
+                <div>
+                  <h3>Inventario trazable de sistemas de IA</h3>
+                  <p class="card-hint">Clic en cualquier sistema para ver su lista de verificación ISO/IEC 42001.</p>
+                </div>
+                <span class="badge-muted" id="lbl-ia-count">50 sistemas</span>
+              </header>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Inventario de sistemas de IA">
+                <table class="data-table" id="tbl-sistemas-ia">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Célula</th>
+                      <th>Tipo</th>
+                      <th>Origen</th>
+                      <th>Riesgo</th>
+                      <th>Datos pers.</th>
+                      <th>Supervisión</th>
+                      <th>Estado al corte</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- PANEL 5: SIMULADOR Y BITÁCORA DE DECISIONES -->
+        <section id="panel-decisiones" role="tabpanel" aria-labelledby="tab-decisiones" class="tab-panel" hidden>
+          <div class="panel-inner">
+            <article class="card simulator-card">
+              <header class="card-header">
+                <div>
+                  <h3>Simulador de decisiones estratégicas ("¿Qué pasa si...?")</h3>
+                  <p class="card-hint">Combina palancas del Comité Directivo respaldadas por los análisis de sensibilidad del repositorio.</p>
+                </div>
+                <button type="button" id="btn-sim-reset" class="btn-outline btn-sm">Volver a línea base</button>
+              </header>
+
+              <div class="sim-layout">
+                <div class="sim-controls">
+                  <div class="sim-toggle">
+                    <label class="switch-row">
+                      <input type="checkbox" id="sim-iso27001" checked>
+                      <span>
+                        <strong>Certificación ISO/IEC 27001:2022 vigente (P1.1)</strong>
+                        <small>Desmarcar simula vencimiento sin recertificación (COBIT 1,23→1,13 · EIS 21→19 · DMMA 0,83→0,81).</small>
+                      </span>
+                    </label>
+                  </div>
+
+                  <div class="sim-toggle">
+                    <label class="switch-row">
+                      <input type="checkbox" id="sim-adelantar-p28">
+                      <span>
+                        <strong>Adelantar P2.8 (Comité Directivo y Gobierno) a Fase 1</strong>
+                        <small>Atiende 7 de 11 objetivos COBIT de riesgo alto, suma +9 pts en EIS y habilita la regla de dependencia DAMA.</small>
+                      </span>
+                    </label>
+                  </div>
+
+                  <div class="sim-toggle">
+                    <label class="switch-row">
+                      <input type="checkbox" id="sim-choque-mttr">
+                      <span>
+                        <strong>Plan de choque DevSecOps (P2.2 + P2.3) y rotación (P2.1)</strong>
+                        <small>Reduce MTTR crítico (KPI-05: 217,9 h → 64 h), sube rotación (KPI-10: 33,2 % → 55 %) y rebaja R03 y R06.</small>
+                      </span>
+                    </label>
+                  </div>
+
+                  <div class="sim-slider-box">
+                    <label for="sim-dama-ola">
+                      <strong>Ejecución de la hoja de ruta DMMA (DAMA-DMBOK2)</strong>
+                      <span id="sim-ola-label" class="badge-brand">Línea base actual (0,83)</span>
+                    </label>
+                    <input type="range" id="sim-dama-ola" min="0" max="3" step="1" value="0">
+                    <div class="slider-ticks">
+                      <span>0: Base</span>
+                      <span>1: + Q1</span>
+                      <span>2: + Q2–Q3</span>
+                      <span>3: + Q4–Q6</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sim-results">
+                  <div class="sim-metrics" id="sim-metrics"></div>
+                  <div class="chart-box chart-med">
+                    <canvas id="chart-simulador"></canvas>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <div class="grid-2-wide">
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Bitácora de decisiones del Comité Directivo y Táctico</h3>
+                    <p class="card-hint">Filtrada por Mes de corte, Célula y Foco seleccionado en la barra lateral.</p>
+                  </div>
+                  <button type="button" id="btn-export-csv" class="btn-outline btn-sm">Exportar CSV</button>
+                </header>
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Bitácora de decisiones del comité">
+                  <table class="data-table" id="tbl-decisiones">
+                    <thead>
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Instancia</th>
+                        <th>Foco</th>
+                        <th>Célula</th>
+                        <th>Decisión y justificación</th>
+                        <th>Resp.</th>
+                        <th>Ref.</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="card">
+                <header class="card-header">
+                  <div>
+                    <h3>Registrar nueva decisión ejecutiva</h3>
+                    <p class="card-hint">Guarda decisiones del CIO/CTO en esta sesión y expórtalas en el CSV.</p>
+                  </div>
+                </header>
+                <form id="form-decision" class="decision-form">
+                  <div class="form-row">
+                    <label for="dec-instancia">Instancia</label>
+                    <select id="dec-instancia" required>
+                      <option value="Comité Directivo">Comité Directivo</option>
+                      <option value="Comité Táctico">Comité Táctico</option>
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <label for="dec-foco">Foco estratégico</label>
+                    <select id="dec-foco" required>
+                      <option value="Estrategia">Estrategia</option>
+                      <option value="Riesgo">Riesgo</option>
+                      <option value="Priorización">Priorización</option>
+                      <option value="Desempeño">Desempeño</option>
+                      <option value="Gobierno de Datos">Gobierno de Datos</option>
+                      <option value="Gobierno de IA">Gobierno de IA</option>
+                    </select>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-row">
+                      <label for="dec-indicador">Indicador</label>
+                      <select id="dec-indicador"></select>
+                    </div>
+                    <div class="form-row">
+                      <label for="dec-proyecto">Proyecto</label>
+                      <select id="dec-proyecto"></select>
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <label for="dec-responsable">Responsable</label>
+                    <input type="text" id="dec-responsable" placeholder="Ej. CTO, CISO, DevSecOps" required>
+                  </div>
+                  <div class="form-row">
+                    <label for="dec-justificacion">Hallazgo / justificación</label>
+                    <textarea id="dec-justificacion" rows="2" placeholder="Evidencia que motiva la decisión..." required></textarea>
+                  </div>
+                  <div class="form-row">
+                    <label for="dec-texto">Decisión aprobada</label>
+                    <textarea id="dec-texto" rows="2" placeholder="Acción concreta y plazo..." required></textarea>
+                  </div>
+                  <div class="form-actions">
+                    <button type="submit" class="btn-primary">Registrar en bitácora</button>
+                    <button type="button" id="btn-clear-custom-dec" class="btn-link-danger" hidden>Borrar locales</button>
+                  </div>
+                </form>
+              </article>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal nativo <dialog> -->
   <dialog id="detail-dialog" class="detail-dialog" closedby="any" aria-labelledby="dialog-title">
     <div class="dialog-shell">
       <header class="dialog-header">

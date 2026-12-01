@@ -7,18 +7,58 @@
     return;
   }
 
+  // Configure Chart.js for crisp dark executive readability
+  if (window.Chart) {
+    Chart.defaults.color = "#cbd5e1";
+    Chart.defaults.borderColor = "rgba(148, 163, 184, 0.15)";
+    Chart.defaults.plugins.tooltip.backgroundColor = "#0b1120";
+    Chart.defaults.plugins.tooltip.titleColor = "#f8fafc";
+    Chart.defaults.plugins.tooltip.bodyColor = "#e2e8f0";
+    Chart.defaults.plugins.tooltip.borderColor = "#324873";
+    Chart.defaults.plugins.tooltip.borderWidth = 1;
+    Chart.defaults.plugins.tooltip.padding = 10;
+  }
+
   const STORAGE_KEY = "petibenditos_cio_decisions_v1";
 
   const COLORS = {
-    navy: "#1b3a5c",
-    navySoft: "rgba(27, 58, 92, 0.16)",
-    blue: "#2563eb",
-    blueSoft: "rgba(37, 99, 235, 0.14)",
-    ok: "#15803d",
-    warn: "#d97706",
-    bad: "#b91c1c",
-    neutral: "#64748b",
-    slateLight: "#cbd5e1",
+    brand: "#38bdf8",
+    brandStrong: "#0ea5e9",
+    brandSoft: "rgba(56, 189, 248, 0.18)",
+    indigo: "#818cf8",
+    ok: "#4ade80",
+    warn: "#fbbf24",
+    bad: "#f87171",
+    neutral: "#94a3b8",
+    slateSoft: "#475569",
+  };
+
+  const VIEW_META = {
+    "panel-resumen": {
+      title: "1. Resumen Ejecutivo CIO / CTO",
+      subtitle: "Consolidado de TI, Datos e IA. Filtra por Mes, Célula, Dominio o Estado y haz clic en cualquier barra para ver su hoja de vida.",
+      ctxId: "ctx-filters-resumen",
+    },
+    "panel-ti": {
+      title: "2. Gobierno de TI (PETI + COBIT 2019 + Seguridad)",
+      subtitle: "Seguimiento del portafolio PETI, brechas de capacidad COBIT y tiempos de remediación de vulnerabilidades.",
+      ctxId: "ctx-filters-ti",
+    },
+    "panel-datos": {
+      title: "3. Gobierno de Datos (DAMA-DMBOK2 + Ley 1581)",
+      subtitle: "Series mensuales/trimestrales de privacidad (DAT-01 a DAT-03), diagnóstico DMMA de 11 áreas (0,83 → 2,63) y hoja de ruta en 3 olas.",
+      ctxId: "ctx-filters-datos",
+    },
+    "panel-ia": {
+      title: "4. Gobierno de IA (ISO/IEC 42001 + NIST AI RMF)",
+      subtitle: "Embudo de control sobre los 50 sistemas de IA identificados, evaluación de riesgos y cumplimiento de supervisión humana.",
+      ctxId: "ctx-filters-ia",
+    },
+    "panel-decisiones": {
+      title: "5. Centro de Decisiones y Simulador CIO / CTO",
+      subtitle: "Simula palancas estratégicas respaldadas por los análisis de sensibilidad del repositorio y registra actas ejecutivas.",
+      ctxId: "ctx-filters-decisiones",
+    },
   };
 
   const state = {
@@ -35,13 +75,13 @@
     damaOla: "Todas",
     damaSearch: "",
     iaFilter: "Todos",
+    decFoco: "Todos",
     customDecisions: loadCustomDecisions(),
   };
 
   const charts = {};
   let dialogCharts = [];
 
-  // Maps for fast lookup
   const fechaByMes = new Map(D.dim_fecha.map((f) => [f.mes, f]));
   const celulaById = new Map(D.dim_celula.map((c) => [c.id_celula, c]));
   const tareaById = new Map(D.dim_tarea.map((t) => [t.id_tarea, t]));
@@ -49,7 +89,6 @@
   const indById = new Map(D.dim_indicador.map((i) => [i.id_indicador, i]));
   const proyById = new Map(D.dim_proyecto.map((p) => [p.id_proyecto, p]));
 
-  // --- Utilities ---
   function esc(str) {
     if (str === null || str === undefined) return "";
     return String(str)
@@ -62,31 +101,23 @@
 
   function fmtNum(val, dec = 1) {
     if (val === null || val === undefined || Number.isNaN(val)) return "—";
-    return Number(val).toLocaleString("es-CO", {
-      minimumFractionDigits: dec,
-      maximumFractionDigits: dec,
-    });
+    return Number(val).toLocaleString("es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec });
   }
 
-  function fmtValueWithUnit(val, unidad, isOpWithCellFilter = false) {
+  function fmtValueWithUnit(val, unidad) {
     if (val === null || val === undefined || Number.isNaN(val)) return "—";
     const r = Math.round(val * 10) / 10;
     const dec = Math.abs(r - Math.trunc(r)) < 0.001 ? 0 : 1;
-    let txt;
-    if (unidad === "%") txt = `${fmtNum(r, dec)} %`;
-    else if (unidad === "h") txt = `${fmtNum(r, dec)} h`;
-    else if (unidad === "sí/no") txt = r >= 1 ? "Sí" : "No";
-    else txt = fmtNum(r, dec);
-    return isOpWithCellFilter ? `${txt} · toda la op.` : txt;
+    if (unidad === "%") return `${fmtNum(r, dec)} %`;
+    if (unidad === "h") return `${fmtNum(r, dec)} h`;
+    if (unidad === "sí/no") return r >= 1 ? "Sí" : "No";
+    return fmtNum(r, dec);
   }
 
   function statusBadgeClass(status) {
-    if (["Bueno", "Terminado", "Controlado", "Bajo", "Sí", "En plazo"].includes(status)) {
-      if (status === "Bajo") return "badge-bad"; // KPI estado Bajo es malo; para riesgo usar riskBadgeClass
-      return "badge-ok";
-    }
-    if (["Intermedio", "Prioritario", "En ejecución", "Medio"].includes(status)) return "badge-warn";
-    if (["Atrasado", "Crítico", "No", "Fuera de plazo"].includes(status)) return "badge-bad";
+    if (["Bueno", "Terminado", "Controlado", "Sí", "En plazo", "Gobernado"].includes(status)) return "badge-ok";
+    if (["Intermedio", "Prioritario", "En ejecución", "Sin eval. riesgo"].includes(status)) return "badge-warn";
+    if (["Bajo", "Atrasado", "Crítico", "No", "Fuera de plazo", "Sin registrar"].includes(status)) return "badge-bad";
     return "badge-neutral";
   }
 
@@ -101,7 +132,7 @@
     if (estado === "Bueno") return COLORS.ok;
     if (estado === "Intermedio") return COLORS.warn;
     if (estado === "Bajo") return COLORS.bad;
-    return COLORS.neutral;
+    return COLORS.slateSoft;
   }
 
   function loadCustomDecisions() {
@@ -116,9 +147,7 @@
   function saveCustomDecisions() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.customDecisions));
-    } catch {
-      // Ignore storage quota errors
-    }
+    } catch {}
   }
 
   function destroyChart(id) {
@@ -133,7 +162,7 @@
     dialogCharts = [];
   }
 
-  // --- Exact DAX Calculation Engine (mirrors medidas.dax) ---
+  // Exact DAX calculation engine (mirrors medidas.dax)
   function computeKpiAt(ind, corteMes, celulaFilter) {
     const isOp = ind.nivel === "Operación";
     const rows = D.fact_medicion.filter((m) => {
@@ -147,15 +176,7 @@
 
     const meta = corteMes <= 12 ? ind.meta_mes12 : ind.meta_mes24;
     if (!rows.length) {
-      return {
-        ind,
-        valor: null,
-        meta,
-        cumplimiento: null,
-        estado: "No evaluado",
-        mesUltimo: null,
-        isOp,
-      };
+      return { ind, valor: null, meta, cumplimiento: null, estado: "No evaluado", mesUltimo: null, isOp };
     }
 
     const mesUltimo = Math.max(...rows.map((r) => r.mes));
@@ -181,7 +202,6 @@
       else if (cumplimiento > 70) estado = "Intermedio";
       else estado = "Bajo";
     }
-
     return { ind, valor, meta, cumplimiento, estado, mesUltimo, isOp };
   }
 
@@ -200,9 +220,8 @@
         if (!isOp && celulaFilter !== "TODAS" && r.id_celula !== celulaFilter) return false;
         return true;
       });
-      if (!atM.length) {
-        values.push(null);
-      } else {
+      if (!atM.length) values.push(null);
+      else {
         const num = atM.reduce((s, r) => s + Number(r.numerador || 0), 0);
         const den = atM.reduce((s, r) => s + Number(r.denominador || 0), 0);
         values.push(den ? Math.round(((num / den) * Number(ind.escala || 1)) * 10) / 10 : null);
@@ -218,10 +237,22 @@
       .map((ind) => computeKpiAt(ind, state.mes, state.celula));
   }
 
-  // --- Initialization ---
+  function syncMesControls(newMes) {
+    state.mes = Math.max(1, Math.min(12, Number(newMes)));
+    document.getElementById("filter-mes").value = String(state.mes);
+    document.getElementById("filter-mes-range").value = String(state.mes);
+    renderAll();
+  }
+
+  function syncPressed(selector, dataKey, activeVal) {
+    document.querySelectorAll(selector).forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset[dataKey] === activeVal));
+    });
+  }
+
   function initControls() {
-    // Mes selector (1..12)
     const selMes = document.getElementById("filter-mes");
+    const rangeMes = document.getElementById("filter-mes-range");
     for (let m = 1; m <= 12; m++) {
       const f = fechaByMes.get(m);
       const opt = document.createElement("option");
@@ -231,39 +262,11 @@
       selMes.appendChild(opt);
     }
 
-    selMes.addEventListener("change", () => {
-      state.mes = Number(selMes.value);
-      renderAll();
-    });
+    selMes.addEventListener("change", () => syncMesControls(selMes.value));
+    rangeMes.addEventListener("input", () => syncMesControls(rangeMes.value));
+    document.getElementById("btn-mes-prev").addEventListener("click", () => { if (state.mes > 1) syncMesControls(state.mes - 1); });
+    document.getElementById("btn-mes-next").addEventListener("click", () => { if (state.mes < 12) syncMesControls(state.mes + 1); });
 
-    document.getElementById("btn-mes-prev").addEventListener("click", () => {
-      if (state.mes > 1) {
-        state.mes -= 1;
-        selMes.value = String(state.mes);
-        renderAll();
-      }
-    });
-
-    document.getElementById("btn-mes-next").addEventListener("click", () => {
-      if (state.mes < 12) {
-        state.mes += 1;
-        selMes.value = String(state.mes);
-        renderAll();
-      }
-    });
-
-    // Dominio segmented buttons
-    document.querySelectorAll("#filter-dominio button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.dominio = btn.dataset.domain;
-        document.querySelectorAll("#filter-dominio button").forEach((b) => {
-          b.setAttribute("aria-pressed", String(b === btn));
-        });
-        renderAll();
-      });
-    });
-
-    // Célula dropdown
     const selCel = document.getElementById("filter-celula");
     const optAll = document.createElement("option");
     optAll.value = "TODAS";
@@ -281,26 +284,39 @@
       renderAll();
     });
 
-    // Reset all filters
+    document.querySelectorAll("#filter-dominio button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.dominio = btn.dataset.domain;
+        syncPressed("#filter-dominio button", "domain", state.dominio);
+        renderAll();
+      });
+    });
+
     document.getElementById("btn-reset-filters").addEventListener("click", resetAllFilters);
-
-    // Methodology modal
     document.getElementById("btn-ficha-metodologia").addEventListener("click", openMethodologyModal);
-
-    // Go to simulator button
     document.getElementById("btn-go-simulador").addEventListener("click", () => switchTab("panel-decisiones"));
 
-    // Tabs (keyboard & click)
+    // Mobile drawer toggle
+    const sidebar = document.getElementById("app-sidebar");
+    const btnToggle = document.getElementById("btn-toggle-sidebar");
+    btnToggle.addEventListener("click", () => {
+      const open = sidebar.classList.toggle("open");
+      btnToggle.setAttribute("aria-expanded", String(open));
+    });
+
+    // Vertical tabs navigation
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
     tabs.forEach((tab) => {
-      tab.addEventListener("click", () => switchTab(tab.dataset.panel));
+      tab.addEventListener("click", () => {
+        switchTab(tab.dataset.panel);
+        sidebar.classList.remove("open");
+        btnToggle.setAttribute("aria-expanded", "false");
+      });
       tab.addEventListener("keydown", (e) => {
         const i = tabs.indexOf(tab);
         let next = null;
-        if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
-        else if (e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
-        else if (e.key === "Home") next = tabs[0];
-        else if (e.key === "End") next = tabs[tabs.length - 1];
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+        else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
         if (next) {
           e.preventDefault();
           next.focus();
@@ -309,7 +325,6 @@
       });
     });
 
-    // Sub-filters: Resumen KPI state
     document.querySelectorAll("#filter-estado-kpi button").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.estadoKpi = btn.dataset.state;
@@ -319,7 +334,6 @@
       });
     });
 
-    // Sub-filters: TI project state
     document.querySelectorAll("#filter-proyecto-estado button").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.proyectoEstado = btn.dataset.pstate;
@@ -329,7 +343,6 @@
       });
     });
 
-    // Sub-filters: COBIT quick filter
     document.querySelectorAll("#filter-cobit-quick button").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.cobitQuick = btn.dataset.cfilter;
@@ -339,7 +352,6 @@
       });
     });
 
-    // Sub-filters: DAMA area dropdown, search, ola
     const selDamaArea = document.getElementById("filter-dama-area");
     const optDAll = document.createElement("option");
     optDAll.value = "Todas";
@@ -371,7 +383,6 @@
       });
     });
 
-    // Sub-filters: IA risk
     document.querySelectorAll("#filter-ia-riesgo button").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.iaFilter = btn.dataset.iarisk;
@@ -381,9 +392,16 @@
       });
     });
 
-    // Simulator controls
+    document.getElementById("filter-dec-foco").addEventListener("change", (e) => {
+      state.decFoco = e.target.value;
+      renderDecisionesTable();
+      renderActiveChips();
+    });
+
     ["sim-iso27001", "sim-adelantar-p28", "sim-choque-mttr", "sim-dama-ola"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", renderSimulador);
+      const el = document.getElementById(id);
+      el.addEventListener("input", renderSimulador);
+      el.addEventListener("change", renderSimulador);
     });
     document.getElementById("btn-sim-reset").addEventListener("click", () => {
       document.getElementById("sim-iso27001").checked = true;
@@ -393,7 +411,6 @@
       renderSimulador();
     });
 
-    // Decision form selects
     const decInd = document.getElementById("dec-indicador");
     decInd.innerHTML = `<option value="—">General / Transversal</option>` +
       D.dim_indicador.map((i) => `<option value="${esc(i.id_indicador)}">${esc(i.id_indicador)} · ${esc(i.nombre)}</option>`).join("");
@@ -409,7 +426,6 @@
       renderDecisionesTable();
     });
 
-    // Native <dialog> light-dismiss fallback for browsers without closedBy
     const dlg = document.getElementById("detail-dialog");
     dlg.addEventListener("close", () => {
       destroyDialogCharts();
@@ -426,22 +442,21 @@
     }
   }
 
-  function syncPressed(selector, dataKey, activeVal) {
-    document.querySelectorAll(selector).forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset[dataKey] === activeVal));
-    });
-  }
-
   function switchTab(panelId) {
     state.tab = panelId;
     document.querySelectorAll('[role="tab"]').forEach((t) => {
-      const active = t.dataset.panel === panelId;
-      t.setAttribute("aria-selected", String(active));
-      if (active) t.scrollIntoView({ block: "nearest", inline: "nearest" });
+      t.setAttribute("aria-selected", String(t.dataset.panel === panelId));
     });
     document.querySelectorAll('[role="tabpanel"]').forEach((p) => {
       p.hidden = p.id !== panelId;
     });
+    // Show ONLY the contextual filter group that actually affects this view
+    const meta = VIEW_META[panelId];
+    document.querySelectorAll(".contextual-filters").forEach((el) => {
+      el.hidden = el.id !== meta.ctxId;
+    });
+    document.getElementById("view-title").textContent = meta.title;
+    document.getElementById("view-subtitle").textContent = meta.subtitle;
     renderActivePanel();
   }
 
@@ -458,11 +473,14 @@
     state.damaOla = "Todas";
     state.damaSearch = "";
     state.iaFilter = "Todos";
+    state.decFoco = "Todos";
 
     document.getElementById("filter-mes").value = "12";
+    document.getElementById("filter-mes-range").value = "12";
     document.getElementById("filter-celula").value = "TODAS";
     document.getElementById("filter-dama-area").value = "Todas";
     document.getElementById("search-dama").value = "";
+    document.getElementById("filter-dec-foco").value = "Todos";
     syncPressed("#filter-dominio button", "domain", "Todos");
     syncPressed("#filter-estado-kpi button", "state", "Todos");
     syncPressed("#filter-proyecto-estado button", "pstate", "Todos");
@@ -474,27 +492,28 @@
 
   function renderActiveChips() {
     const chips = [];
-    if (state.mes !== 12) chips.push({ label: `Corte: Mes ${state.mes}`, clear: () => { state.mes = 12; document.getElementById("filter-mes").value = "12"; } });
-    if (state.dominio !== "Todos") chips.push({ label: `Dominio: ${state.dominio}`, clear: () => { state.dominio = "Todos"; syncPressed("#filter-dominio button", "domain", "Todos"); } });
-    if (state.celula !== "TODAS") chips.push({ label: `Célula: ${state.celula}`, clear: () => { state.celula = "TODAS"; document.getElementById("filter-celula").value = "TODAS"; } });
+    if (state.mes !== 12) chips.push({ label: `Mes ${state.mes}`, clear: () => syncMesControls(12) });
+    if (state.celula !== "TODAS") chips.push({ label: `Célula ${state.celula}`, clear: () => { state.celula = "TODAS"; document.getElementById("filter-celula").value = "TODAS"; renderAll(); } });
+    if (state.dominio !== "Todos") chips.push({ label: `Dominio: ${state.dominio}`, clear: () => { state.dominio = "Todos"; syncPressed("#filter-dominio button", "domain", "Todos"); renderAll(); } });
     if (state.isoTask !== null) {
       const t = tareaById.get(state.isoTask);
-      chips.push({ label: `Tarea ISO: ${t ? t.tarea : state.isoTask}`, clear: () => { state.isoTask = null; } });
+      chips.push({ label: `Tarea: ${t ? t.tarea : state.isoTask}`, clear: () => { state.isoTask = null; renderAll(); } });
     }
-    if (state.estadoKpi !== "Todos") chips.push({ label: `Estado KPI: ${state.estadoKpi}`, clear: () => { state.estadoKpi = "Todos"; syncPressed("#filter-estado-kpi button", "state", "Todos"); } });
-    if (state.cobitDomain) chips.push({ label: `COBIT: ${state.cobitDomain}`, clear: () => { state.cobitDomain = null; } });
-    if (state.damaArea !== "Todas") chips.push({ label: `DAMA: ${state.damaArea}`, clear: () => { state.damaArea = "Todas"; document.getElementById("filter-dama-area").value = "Todas"; } });
+    if (state.estadoKpi !== "Todos") chips.push({ label: `KPI: ${state.estadoKpi}`, clear: () => { state.estadoKpi = "Todos"; syncPressed("#filter-estado-kpi button", "state", "Todos"); renderResumen(); renderActiveChips(); } });
+    if (state.proyectoEstado !== "Todos") chips.push({ label: `Proy: ${state.proyectoEstado}`, clear: () => { state.proyectoEstado = "Todos"; syncPressed("#filter-proyecto-estado button", "pstate", "Todos"); renderTiTables(); renderActiveChips(); } });
+    if (state.cobitDomain) chips.push({ label: `COBIT: ${state.cobitDomain}`, clear: () => { state.cobitDomain = null; renderCobitTable(); renderActiveChips(); } });
+    if (state.damaArea !== "Todas") chips.push({ label: `DAMA: ${state.damaArea}`, clear: () => { state.damaArea = "Todas"; document.getElementById("filter-dama-area").value = "Todas"; renderDatosTables(); renderActiveChips(); } });
+    if (state.damaOla !== "Todas") chips.push({ label: `Ola: ${state.damaOla}`, clear: () => { state.damaOla = "Todas"; syncPressed("#filter-dama-ola button", "ola", "Todas"); renderDatosTables(); renderActiveChips(); } });
+    if (state.iaFilter !== "Todos") chips.push({ label: `IA: ${state.iaFilter}`, clear: () => { state.iaFilter = "Todos"; syncPressed("#filter-ia-riesgo button", "iarisk", "Todos"); renderIaTable(); renderActiveChips(); } });
+    if (state.decFoco !== "Todos") chips.push({ label: `Foco: ${state.decFoco}`, clear: () => { state.decFoco = "Todos"; document.getElementById("filter-dec-foco").value = "Todos"; renderDecisionesTable(); renderActiveChips(); } });
 
     const container = document.getElementById("active-chips");
     container.innerHTML = "";
     for (const c of chips) {
       const span = document.createElement("span");
       span.className = "filter-chip";
-      span.innerHTML = `${esc(c.label)} <button type="button" aria-label="Quitar filtro ${esc(c.label)}">×</button>`;
-      span.querySelector("button").addEventListener("click", () => {
-        c.clear();
-        renderAll();
-      });
+      span.innerHTML = `${esc(c.label)} <button type="button" aria-label="Quitar ${esc(c.label)}">×</button>`;
+      span.querySelector("button").addEventListener("click", c.clear);
       container.appendChild(span);
     }
     document.getElementById("btn-reset-filters").hidden = chips.length === 0;
@@ -502,7 +521,13 @@
 
   function renderHeader() {
     const f = fechaByMes.get(state.mes);
-    document.getElementById("hdr-corte-label").textContent = `Mes ${state.mes} · ${f ? f.etiqueta : ""}`;
+    const etiq = f ? f.etiqueta : "";
+    document.getElementById("hdr-corte-label").textContent = `M${state.mes} · ${etiq}`;
+    const celTxt = state.celula === "TODAS" ? "Toda la operación (12 células)" : `${state.celula} (${celulaById.get(state.celula)?.linea || ""})`;
+    document.getElementById("celula-scope-note").textContent = state.celula === "TODAS"
+      ? "Mostrando promedio/suma de las 12 células."
+      : `Filtrando KPIs de célula, vulnerabilidades, sistemas de IA y bitácora para ${state.celula}.`;
+    document.getElementById("topbar-scope-pill").textContent = `${celTxt} · Mes ${state.mes} (${etiq})`;
     renderActiveChips();
   }
 
@@ -530,33 +555,45 @@
     const noev = allRes.filter((r) => r.estado === "No evaluado").length;
 
     const kpi01 = computeKpiAt(indById.get("KPI-01"), state.mes, "TODAS");
+    const kpi05 = computeKpiAt(indById.get("KPI-05"), state.mes, state.celula);
+    const kpi08 = computeKpiAt(indById.get("KPI-08"), state.mes, state.celula);
     const proyMes = D.fact_proyecto_mes.filter((p) => p.mes === state.mes);
     const term = proyMes.filter((p) => p.estado === "Terminado").length;
     const atras = proyMes.filter((p) => p.estado === "Atrasado").length;
 
-    const riesgosAltos = D.dim_riesgo.filter((r) => r.nivel_corte === "Alto").length;
-
     const cardsEl = document.getElementById("resumen-cards");
     cardsEl.innerHTML = `
       <button type="button" class="kpi-card ${bajo >= 4 ? "accent-bad" : "accent-warn"}" data-action="filter-bajo">
-        <span class="kpi-card-label">Salud de indicadores al corte</span>
+        <div class="kpi-card-top">
+          <span class="kpi-card-label">Salud de indicadores</span>
+          <span class="kpi-scope-tag">${state.dominio}</span>
+        </div>
         <span class="kpi-card-value">${bueno} B · ${inter} I · ${bajo} Bajo</span>
-        <span class="kpi-card-sub">${noev} no evaluado(s) de ${allRes.length} visibles · Clic para ver los en Bajo</span>
+        <span class="kpi-card-sub">${noev} no eval. de ${allRes.length} · Clic para filtrar los en Bajo</span>
       </button>
       <button type="button" class="kpi-card accent-navy" data-action="go-ti">
-        <span class="kpi-card-label">Ejecución del PETI (KPI-01)</span>
+        <div class="kpi-card-top">
+          <span class="kpi-card-label">Ejecución del PETI (KPI-01)</span>
+          <span class="kpi-scope-tag">Operación</span>
+        </div>
         <span class="kpi-card-value">${fmtNum(kpi01.valor, 1)} %</span>
-        <span class="kpi-card-sub">${term} de 25 proyectos terminados · ${atras} atrasado(s) · Meta: 55 %</span>
+        <span class="kpi-card-sub">${term} de 25 terminados · ${atras} atrasado(s) al Mes ${state.mes}</span>
       </button>
-      <button type="button" class="kpi-card accent-warn" data-action="go-datos">
-        <span class="kpi-card-label">Madurez DAMA · COBIT · EIS</span>
-        <span class="kpi-card-value">0,83 · 1,23 · 33,9 %</span>
-        <span class="kpi-card-sub">Nivel 1 (Inicial) en los tres marcos · Meta 24m: Nivel 3</span>
+      <button type="button" class="kpi-card ${kpi05.estado === "Bueno" ? "accent-ok" : "accent-bad"}" data-action="kpi05">
+        <div class="kpi-card-top">
+          <span class="kpi-card-label">MTTR crítico (KPI-05)</span>
+          <span class="kpi-scope-tag">${state.celula === "TODAS" ? "12 células" : state.celula}</span>
+        </div>
+        <span class="kpi-card-value">${fmtValueWithUnit(kpi05.valor, "h")}</span>
+        <span class="kpi-card-sub">Meta Año 1: 72 h · Clic para hoja de vida</span>
       </button>
-      <button type="button" class="kpi-card accent-bad" data-action="go-sim">
-        <span class="kpi-card-label">Alertas y riesgos altos activos</span>
-        <span class="kpi-card-value">${riesgosAltos} riesgos · ${bajo} KPIs</span>
-        <span class="kpi-card-sub">R03 (MTTR crítico) y R06 (rotación) en Alto · Abrir simulador</span>
+      <button type="button" class="kpi-card accent-ok" data-action="kpi08">
+        <div class="kpi-card-top">
+          <span class="kpi-card-label">Inventario de IA (KPI-08)</span>
+          <span class="kpi-scope-tag">${state.celula === "TODAS" ? "12 células" : state.celula}</span>
+        </div>
+        <span class="kpi-card-value">${fmtValueWithUnit(kpi08.valor, "%")}</span>
+        <span class="kpi-card-sub">Meta Año 1: 90 % · Clic para hoja de vida</span>
       </button>
     `;
     cardsEl.querySelector('[data-action="filter-bajo"]').addEventListener("click", () => {
@@ -566,13 +603,12 @@
       renderActiveChips();
     });
     cardsEl.querySelector('[data-action="go-ti"]').addEventListener("click", () => switchTab("panel-ti"));
-    cardsEl.querySelector('[data-action="go-datos"]').addEventListener("click", () => switchTab("panel-datos"));
-    cardsEl.querySelector('[data-action="go-sim"]').addEventListener("click", () => switchTab("panel-decisiones"));
+    cardsEl.querySelector('[data-action="kpi05"]').addEventListener("click", () => openKpiDialog("KPI-05"));
+    cardsEl.querySelector('[data-action="kpi08"]').addEventListener("click", () => openKpiDialog("KPI-08"));
 
     const visibleRes = allRes.filter((r) => state.estadoKpi === "Todos" || r.estado === state.estadoKpi);
     const sorted = [...visibleRes].sort((a, b) => (a.cumplimiento ?? -1) - (b.cumplimiento ?? -1));
 
-    // Chart 1: Horizontal bar chart of KPI compliance
     destroyChart("chart-kpi-cumplimiento");
     charts["chart-kpi-cumplimiento"] = new Chart(document.getElementById("chart-kpi-cumplimiento"), {
       type: "bar",
@@ -583,7 +619,7 @@
           data: sorted.map((r) => r.cumplimiento ?? 0),
           backgroundColor: sorted.map((r) => colorForKpiState(r.estado)),
           borderRadius: 4,
-          barThickness: 16,
+          barThickness: 15,
         }],
       },
       options: {
@@ -600,37 +636,26 @@
               label: (ctx) => {
                 const item = sorted[ctx.dataIndex];
                 if (item.estado === "No evaluado") return "No evaluado al corte seleccionado";
-                return `Cumplimiento: ${fmtNum(item.cumplimiento, 1)} % (Valor: ${fmtValueWithUnit(item.valor, item.ind.unidad)} / Meta: ${fmtValueWithUnit(item.meta, item.ind.unidad)})`;
+                return `Cumplimiento: ${fmtNum(item.cumplimiento, 1)} % (${fmtValueWithUnit(item.valor, item.ind.unidad)} / Meta ${fmtValueWithUnit(item.meta, item.ind.unidad)})`;
               },
             },
           },
         },
         scales: {
-          x: { min: 0, max: 105, ticks: { callback: (v) => `${v}%` }, grid: { color: "#eef2f6" } },
+          x: { min: 0, max: 105, ticks: { callback: (v) => `${v}%` } },
           y: { ticks: { font: { size: 11 } }, grid: { display: false } },
         },
       },
     });
 
-    // Chart 2: Multi-framework maturity
     destroyChart("chart-marcos");
     charts["chart-marcos"] = new Chart(document.getElementById("chart-marcos"), {
       type: "bar",
       data: {
         labels: D.marcos_madurez.map((m) => m.marco),
         datasets: [
-          {
-            label: "Línea base (%)",
-            data: D.marcos_madurez.map((m) => m.actual_pct),
-            backgroundColor: COLORS.navy,
-            borderRadius: 4,
-          },
-          {
-            label: "Meta 24 meses (%)",
-            data: D.marcos_madurez.map((m) => m.objetivo_pct),
-            backgroundColor: "#93b4d8",
-            borderRadius: 4,
-          },
+          { label: "Línea base (%)", data: D.marcos_madurez.map((m) => m.actual_pct), backgroundColor: COLORS.brand, borderRadius: 4 },
+          { label: "Meta 24 meses (%)", data: D.marcos_madurez.map((m) => m.objetivo_pct), backgroundColor: "rgba(129, 140, 248, 0.72)", borderRadius: 4 },
         ],
       },
       options: {
@@ -651,14 +676,10 @@
             },
           },
         },
-        scales: {
-          x: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` }, grid: { color: "#eef2f6" } },
-          y: { ticks: { font: { size: 11 } }, grid: { display: false } },
-        },
+        scales: { x: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` } }, y: { ticks: { font: { size: 11 } }, grid: { display: false } } },
       },
     });
 
-    // Chart 3: Indicators by ISO 38500 Task
     const tareas = D.dim_tarea;
     const allDomRes = D.dim_indicador
       .filter((ind) => state.dominio === "Todos" || ind.dominio === state.dominio)
@@ -672,7 +693,7 @@
           { label: "Bueno", data: tareas.map((t) => allDomRes.filter((r) => r.ind.id_tarea === t.id_tarea && r.estado === "Bueno").length), backgroundColor: COLORS.ok },
           { label: "Intermedio", data: tareas.map((t) => allDomRes.filter((r) => r.ind.id_tarea === t.id_tarea && r.estado === "Intermedio").length), backgroundColor: COLORS.warn },
           { label: "Bajo", data: tareas.map((t) => allDomRes.filter((r) => r.ind.id_tarea === t.id_tarea && r.estado === "Bajo").length), backgroundColor: COLORS.bad },
-          { label: "No eval.", data: tareas.map((t) => allDomRes.filter((r) => r.ind.id_tarea === t.id_tarea && r.estado === "No evaluado").length), backgroundColor: COLORS.slateLight },
+          { label: "No eval.", data: tareas.map((t) => allDomRes.filter((r) => r.ind.id_tarea === t.id_tarea && r.estado === "No evaluado").length), backgroundColor: COLORS.slateSoft },
         ],
       },
       options: {
@@ -687,90 +708,74 @@
           }
         },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } },
-        scales: {
-          x: { stacked: true, grid: { display: false } },
-          y: { stacked: true, ticks: { stepSize: 1 }, grid: { color: "#eef2f6" } },
-        },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { stepSize: 1 } } },
       },
     });
 
-    // KPI Table
-    document.getElementById("lbl-kpi-count").textContent = `${visibleRes.length} de ${allRes.length} indicadores`;
+    document.getElementById("lbl-kpi-count").textContent = `${visibleRes.length} de ${allRes.length}`;
     const tbody = document.querySelector("#tbl-resumen-kpis tbody");
-    tbody.innerHTML = visibleRes.map((r) => {
-      const mark = r.isOp && state.celula !== "TODAS" && r.valor !== null;
-      return `
-        <tr class="clickable" data-kpi="${esc(r.ind.id_indicador)}">
-          <td class="code-cell">${esc(r.ind.id_indicador)}</td>
-          <td>${esc(r.ind.nombre)}</td>
-          <td><span class="badge badge-neutral">${esc(r.ind.dominio)}</span></td>
-          <td class="num">${esc(fmtValueWithUnit(r.valor, r.ind.unidad, mark))}</td>
-          <td class="num">${esc(fmtValueWithUnit(r.meta, r.ind.unidad))}</td>
-          <td class="num">${r.cumplimiento !== null ? `${fmtNum(r.cumplimiento, 1)} %` : "—"}</td>
-          <td><span class="badge ${statusBadgeClass(r.estado)}">${esc(r.estado)}</span></td>
-        </tr>
-      `;
-    }).join("");
+    tbody.innerHTML = visibleRes.map((r) => `
+      <tr class="clickable" data-kpi="${esc(r.ind.id_indicador)}">
+        <td class="code-cell">${esc(r.ind.id_indicador)}</td>
+        <td>${esc(r.ind.nombre)}</td>
+        <td><span class="badge badge-neutral">${esc(r.ind.dominio)}</span></td>
+        <td><span class="kpi-scope-tag">${r.isOp ? "Operación" : "Por célula"}</span></td>
+        <td class="num">${esc(fmtValueWithUnit(r.valor, r.ind.unidad))}</td>
+        <td class="num">${esc(fmtValueWithUnit(r.meta, r.ind.unidad))}</td>
+        <td class="num">${r.cumplimiento !== null ? `${fmtNum(r.cumplimiento, 1)} %` : "—"}</td>
+        <td><span class="badge ${statusBadgeClass(r.estado)}">${esc(r.estado)}</span></td>
+      </tr>
+    `).join("");
     tbody.querySelectorAll("tr").forEach((tr) => {
       tr.addEventListener("click", () => openKpiDialog(tr.dataset.kpi));
     });
 
-    // Executive Alerts & Recent Decisions
+    // Actionable alerts filtered by active Dominio & Mes
     const alertsEl = document.getElementById("resumen-alertas");
     const alerts = [];
-    const kpi05 = computeKpiAt(indById.get("KPI-05"), state.mes, state.celula);
-    if (kpi05.estado === "Bajo") {
+    if ((state.dominio === "Todos" || state.dominio === "TI") && kpi05.estado === "Bajo") {
       alerts.push({
         sev: "sev-bad",
         badge: "Crítico · TI",
-        title: `MTTR de vulnerabilidades críticas en ${fmtNum(kpi05.valor, 1)} h (meta: 72 h)`,
-        desc: "Atraso en P2.2 y P2.3 mantiene el riesgo R03 en nivel Alto. Requiere acelerar la integración automática de pruebas de seguridad con la ALM.",
+        title: `MTTR crítico en ${fmtNum(kpi05.valor, 1)} h (meta: 72 h)`,
+        desc: "Atraso en P2.2 y P2.3 mantiene el riesgo R03 en Alto. Priorizar automatización de seguridad en CI/CD.",
         action: () => openKpiDialog("KPI-05"),
         actionLabel: "Ver hoja de vida KPI-05",
       });
     }
     const kpi03 = computeKpiAt(indById.get("KPI-03"), state.mes, "TODAS");
-    if (kpi03.valor === 0) {
+    if ((state.dominio === "Todos" || state.dominio === "IA") && kpi03.valor === 0) {
       alerts.push({
         sev: "sev-bad",
         badge: "Inconsistencia PETI · IA",
-        title: "KPI-03 en 0 casos de IA en producción (METI03 exige 1 al año 1)",
-        desc: "Los proyectos P3.1 y P3.3 que habilitan producción inician en el mes 13 (fase 3). Requiere decisión del Comité para ajustar METI03 en PETI v1.1 o adelantar piloto.",
+        title: "KPI-03 en 0 casos de IA en producción (METI03 pide 1 al año 1)",
+        desc: "P3.1 y P3.3 arrancan en mes 13. Requiere decisión del Comité en PETI v1.1.",
         action: () => switchTab("panel-ia"),
-        actionLabel: "Revisar Gobierno de IA",
+        actionLabel: "Ir a Gobierno de IA",
       });
     }
-    alerts.push({
-      sev: "sev-warn",
-      badge: "Brecha estructural · Datos",
-      title: "Madurez DAMA-DMBOK2 en 0,83 / 5 (Gobierno 0,25 · Metadatos 0,00)",
-      desc: "P2.8 está programado en fase 2; adelantar la constitución del Comité y roles de datos a fase 1 desbloquea 7 objetivos COBIT de riesgo alto y la regla de dependencia DAMA.",
-      action: () => switchTab("panel-datos"),
-      actionLabel: "Abrir diagnóstico DAMA",
-    });
-    const ia01 = computeKpiAt(indById.get("IA-01"), state.mes, state.celula);
-    if (ia01.valor !== null && ia01.valor < 80) {
+    if (state.dominio === "Todos" || state.dominio === "Datos") {
       alerts.push({
         sev: "sev-warn",
-        badge: "ISO/IEC 42001 · IA",
-        title: `Evaluación de riesgo de IA en ${fmtNum(ia01.valor, 1)} % (meta: 80 %)`,
-        desc: "Existen sistemas de IA registrados en inventario que aún operan sin evaluación formal de riesgo antes de pasar a producción.",
-        action: () => openKpiDialog("IA-01"),
-        actionLabel: "Ver detalle IA-01",
+        badge: "Brecha · Datos",
+        title: "Madurez DAMA-DMBOK2 en 0,83 / 5 (Gobierno 0,25 · Metadatos 0,00)",
+        desc: "Adelantar P2.8 a fase 1 desbloquea 7 objetivos COBIT de riesgo alto y la regla de dependencia DAMA.",
+        action: () => switchTab("panel-datos"),
+        actionLabel: "Ir a Gobierno de Datos",
       });
     }
     const recentDecs = [...D.fact_decision, ...state.customDecisions]
-      .filter((d) => d.mes <= state.mes)
+      .filter((d) => d.mes <= state.mes && (state.celula === "TODAS" || d.celula === "OPE" || d.celula === state.celula))
       .slice(-2)
       .reverse();
     for (const dec of recentDecs) {
       alerts.push({
         sev: "sev-ok",
-        badge: `Decisión ${dec.instancia} · M${dec.mes}`,
-        title: `${dec.celula} · ${dec.foco} (${dec.id_indicador || "—"} / ${dec.id_proyecto || "—"})`,
+        badge: `${dec.instancia} · M${dec.mes}`,
+        title: `${dec.celula} · ${dec.foco} (${dec.id_indicador || "—"})`,
         desc: dec.decision,
         action: () => switchTab("panel-decisiones"),
-        actionLabel: "Ver bitácora completa",
+        actionLabel: "Ver bitácora",
       });
     }
 
@@ -785,7 +790,7 @@
         </div>
         <p class="alert-desc">${esc(a.desc)}</p>
         <div class="alert-foot">
-          <span>Acción recomendada para el Comité</span>
+          <span>Habilita decisión</span>
           <button type="button" class="link-btn">${esc(a.actionLabel)}</button>
         </div>
       `;
@@ -807,32 +812,30 @@
     const totalVuln = vulnFiltered.reduce((s, v) => s + v.count, 0);
     const critVuln = vulnFiltered.filter((v) => v.severidad === "Crítica").reduce((s, v) => s + v.count, 0);
     const cobitAvg = D.cobit.reduce((s, c) => s + c.nivel_actual, 0) / D.cobit.length;
-    const cobitHigh = D.cobit.filter((c) => c.nivel_riesgo === "Alto").length;
 
     document.getElementById("ti-cards").innerHTML = `
       <div class="kpi-card accent-navy">
-        <span class="kpi-card-label">Portafolio PETI (Mes ${state.mes})</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Portafolio PETI (M${state.mes})</span><span class="kpi-scope-tag">Operación</span></div>
         <span class="kpi-card-value">${term} / 25</span>
         <span class="kpi-card-sub">${ejec} en ejecución · ${atras} atrasado(s)</span>
       </div>
       <div class="kpi-card accent-warn">
-        <span class="kpi-card-label">Capacidad COBIT 2019</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Capacidad COBIT 2019</span><span class="kpi-scope-tag">Base 16 nov</span></div>
         <span class="kpi-card-value">${fmtNum(cobitAvg, 2)} / 5</span>
-        <span class="kpi-card-sub">${cobitHigh} objetivos en riesgo alto · 24 sin responsable</span>
+        <span class="kpi-card-sub">11 objetivos riesgo alto · 24 sin responsable</span>
       </div>
       <div class="kpi-card accent-bad">
-        <span class="kpi-card-label">Vulnerabilidades acumuladas</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Vulnerabilidades (M1–M${state.mes})</span><span class="kpi-scope-tag">${state.celula === "TODAS" ? "12 células" : state.celula}</span></div>
         <span class="kpi-card-value">${totalVuln.toLocaleString("es-CO")}</span>
-        <span class="kpi-card-sub">${critVuln} críticas ${state.celula !== "TODAS" ? `en ${state.celula}` : "en 12 células"}</span>
+        <span class="kpi-card-sub">${critVuln} críticas en el rango seleccionado</span>
       </div>
       <div class="kpi-card accent-ok">
-        <span class="kpi-card-label">Autoevaluación EIS (Gobierno TI)</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Autoevaluación EIS</span><span class="kpi-scope-tag">Base 16 nov</span></div>
         <span class="kpi-card-value">21 / 62 pts</span>
         <span class="kpi-card-sub">33,9 % · Nivel 1 Inicial · Meta mes 12: 36 pts</span>
       </div>
     `;
 
-    // S-Curve PETI
     const mesesLabels = [];
     const planAcum = [];
     const realAcum = [];
@@ -847,19 +850,18 @@
       data: {
         labels: mesesLabels,
         datasets: [
-          { label: "Terminados plan (acum.)", data: planAcum, borderColor: COLORS.neutral, borderDash: [5, 5], tension: 0.2, pointRadius: 3 },
-          { label: "Terminados real (acum.)", data: realAcum, borderColor: COLORS.navy, backgroundColor: COLORS.navySoft, fill: true, tension: 0.2, pointRadius: 4 },
+          { label: "Terminados plan", data: planAcum, borderColor: COLORS.neutral, borderDash: [5, 5], tension: 0.2, pointRadius: 3 },
+          { label: "Terminados real", data: realAcum, borderColor: COLORS.brand, backgroundColor: COLORS.brandSoft, fill: true, tension: 0.2, pointRadius: 4 },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { y: { min: 0, max: 25, grid: { color: "#eef2f6" } }, x: { grid: { display: false } } },
+        scales: { y: { min: 0, max: 25 }, x: { grid: { display: false } } },
       },
     });
 
-    // COBIT by Domain
     const doms = ["EDM", "APO", "BAI", "DSS", "MEA"];
     const domAct = doms.map((d) => {
       const items = D.cobit.filter((c) => c.dominio === d);
@@ -875,8 +877,8 @@
       data: {
         labels: doms,
         datasets: [
-          { label: "Nivel actual", data: domAct, backgroundColor: COLORS.navy, borderRadius: 4 },
-          { label: "Objetivo mes 24", data: domObj, backgroundColor: "#93b4d8", borderRadius: 4 },
+          { label: "Nivel actual", data: domAct, backgroundColor: COLORS.brand, borderRadius: 4 },
+          { label: "Objetivo mes 24", data: domObj, backgroundColor: "rgba(129, 140, 248, 0.72)", borderRadius: 4 },
         ],
       },
       options: {
@@ -891,11 +893,10 @@
           }
         },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { y: { min: 0, max: 5, grid: { color: "#eef2f6" } }, x: { grid: { display: false } } },
+        scales: { y: { min: 0, max: 5 }, x: { grid: { display: false } } },
       },
     });
 
-    // MTTR by Cell (KPI-05)
     const cells = D.dim_celula.filter((c) => c.id_celula !== "OPE");
     const mttrVals = cells.map((c) => {
       const r = computeKpiAt(indById.get("KPI-05"), state.mes, c.id_celula);
@@ -912,19 +913,12 @@
             data: mttrVals,
             backgroundColor: mttrVals.map((v, i) => {
               const cid = cells[i].id_celula;
-              if (state.celula !== "TODAS" && state.celula !== cid) return "#cbd5e1";
+              if (state.celula !== "TODAS" && state.celula !== cid) return COLORS.slateSoft;
               return v <= 72 ? COLORS.ok : v <= 150 ? COLORS.warn : COLORS.bad;
             }),
             borderRadius: 4,
           },
-          {
-            type: "line",
-            label: "Meta Año 1 (72 h)",
-            data: cells.map(() => 72),
-            borderColor: COLORS.navy,
-            borderDash: [4, 4],
-            pointRadius: 0,
-          },
+          { type: "line", label: "Meta Año 1 (72 h)", data: cells.map(() => 72), borderColor: COLORS.brand, borderDash: [4, 4], pointRadius: 0 },
         ],
       },
       options: {
@@ -939,13 +933,12 @@
           }
         },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { y: { beginAtZero: true, grid: { color: "#eef2f6" } }, x: { grid: { display: false } } },
+        scales: { y: { beginAtZero: true }, x: { grid: { display: false } } },
       },
     });
 
-    // Vulnerabilities per month stacked by severity
     const sevs = ["Crítica", "Alta", "Media", "Baja"];
-    const sevColors = { "Crítica": COLORS.bad, "Alta": "#ea580c", "Media": COLORS.warn, "Baja": "#94a3b8" };
+    const sevColors = { "Crítica": COLORS.bad, "Alta": "#fb923c", "Media": COLORS.warn, "Baja": "#64748b" };
     destroyChart("chart-vuln-mes");
     charts["chart-vuln-mes"] = new Chart(document.getElementById("chart-vuln-mes"), {
       type: "bar",
@@ -964,7 +957,7 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } },
-        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, grid: { color: "#eef2f6" } } },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true } },
       },
     });
 
@@ -979,6 +972,7 @@
       return { ...p, ...pm };
     }).filter((p) => state.proyectoEstado === "Todos" || p.estado === state.proyectoEstado);
 
+    document.getElementById("lbl-proy-count").textContent = `${rows.length} de 25`;
     const tbody = document.querySelector("#tbl-proyectos tbody");
     tbody.innerHTML = rows.map((p) => `
       <tr class="clickable" data-proy="${esc(p.id_proyecto)}">
@@ -996,7 +990,6 @@
       tr.addEventListener("click", () => openProyectoDialog(tr.dataset.proy));
     });
 
-    // Risks table
     const rtbody = document.querySelector("#tbl-riesgos tbody");
     rtbody.innerHTML = D.dim_riesgo.map((r) => `
       <tr class="clickable" data-risk="${esc(r.id_riesgo)}">
@@ -1027,6 +1020,7 @@
     if (state.cobitQuick === "Alto") items = items.filter((c) => c.nivel_riesgo === "Alto");
     else if (state.cobitQuick === "SinResp") items = items.filter((c) => c.responsable === "No se sabe");
 
+    document.getElementById("lbl-cobit-count").textContent = `${items.length} de 40`;
     const tbody = document.querySelector("#tbl-cobit tbody");
     tbody.innerHTML = items.map((c) => `
       <tr class="clickable" data-cobit="${esc(c.codigo)}">
@@ -1044,16 +1038,16 @@
         if (!c) return;
         openSimpleDialog(`COBIT 2019 · Dominio ${c.dominio}`, `${c.codigo} — ${c.nombre}`, [
           ["Importancia / Desempeño", `${c.importancia} / ${c.desempeno} (Riesgo: ${c.riesgo})`],
-          ["Capacidad Actual → Mes 24", `${c.nivel_actual} → ${c.nivel_objetivo} (escala 0–5)`],
+          ["Capacidad Actual → Mes 24", `${c.nivel_actual} → ${c.nivel_objetivo}`],
           ["Formalizado / Auditado", `${c.formalidad} / ${c.auditado}`],
           ["Responsable actual", c.responsable],
-        ], `<p><strong>Quién lo ejecuta:</strong> ${esc(c.quien_hace)}</p><p><strong>Observaciones y brechas:</strong> ${esc(c.observaciones)}</p>`);
+        ], `<p><strong>Quién lo ejecuta:</strong> ${esc(c.quien_hace)}</p><p><strong>Observaciones:</strong> ${esc(c.observaciones)}</p>`);
       });
     });
   }
 
   // ======================================================================
-  // PANEL 3: GOBIERNO DE DATOS (DAMA-DMBOK2 + LEY 1581)
+  // PANEL 3: GOBIERNO DE DATOS
   // ======================================================================
   function renderDatos() {
     const dat01 = computeKpiAt(indById.get("DAT-01"), state.mes, "TODAS");
@@ -1063,31 +1057,74 @@
 
     document.getElementById("datos-cards").innerHTML = `
       <div class="kpi-card accent-bad">
-        <span class="kpi-card-label">Madurez DAMA-DMBOK2</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Madurez DAMA-DMBOK2</span><span class="kpi-scope-tag">Base 29 nov</span></div>
         <span class="kpi-card-value">${fmtNum(D.dmma.global_actual, 2)} → ${fmtNum(D.dmma.global_objetivo, 2)}</span>
-        <span class="kpi-card-sub">Nivel 1 Inicial · Brecha ${fmtNum(D.dmma.brecha_global, 2)} (${critAreas} áreas en Crítico)</span>
+        <span class="kpi-card-sub">Nivel 1 Inicial · Brecha ${fmtNum(D.dmma.brecha_global, 2)} (${critAreas} áreas Crítico)</span>
       </div>
-      <button type="button" class="kpi-card accent-warn" data-dkpi="DAT-01">
-        <span class="kpi-card-label">Solicitudes titulares en plazo (DAT-01)</span>
+      <button type="button" class="kpi-card ${statusBadgeClass(dat01.estado) === "badge-ok" ? "accent-ok" : "accent-warn"}" data-dkpi="DAT-01">
+        <div class="kpi-card-top"><span class="kpi-card-label">Titulares en plazo (DAT-01)</span><span class="kpi-scope-tag">Mes ${state.mes}</span></div>
         <span class="kpi-card-value">${fmtValueWithUnit(dat01.valor, "%")}</span>
         <span class="kpi-card-sub">Ley 1581 · Meta Año 1: 95 % · Clic para detalle</span>
       </button>
-      <button type="button" class="kpi-card accent-bad" data-dkpi="DAT-02">
-        <span class="kpi-card-label">Activos de datos clasificados (DAT-02)</span>
+      <button type="button" class="kpi-card ${dat02.valor === null ? "accent-navy" : "accent-bad"}" data-dkpi="DAT-02">
+        <div class="kpi-card-top"><span class="kpi-card-label">Activos clasificados (DAT-02)</span><span class="kpi-scope-tag">${dat02.mesUltimo ? `Rep. M${dat02.mesUltimo}` : "Sin rep."}</span></div>
         <span class="kpi-card-value">${fmtValueWithUnit(dat02.valor, "%")}</span>
-        <span class="kpi-card-sub">Meta Año 1: 60 % · P3.5 · Clic para detalle</span>
+        <span class="kpi-card-sub">Trimestral (M3, M6, M9, M12) · Meta: 60 %</span>
       </button>
-      <button type="button" class="kpi-card accent-ok" data-dkpi="DAT-03">
-        <span class="kpi-card-label">Transferencias internacionales (DAT-03)</span>
+      <button type="button" class="kpi-card ${dat03.estado === "Bueno" ? "accent-ok" : "accent-navy"}" data-dkpi="DAT-03">
+        <div class="kpi-card-top"><span class="kpi-card-label">Transferencias int. (DAT-03)</span><span class="kpi-scope-tag">${dat03.mesUltimo ? `Rep. M${dat03.mesUltimo}` : "Sin rep."}</span></div>
         <span class="kpi-card-value">${fmtValueWithUnit(dat03.valor, "%")}</span>
-        <span class="kpi-card-sub">Meta Año 1: 80 % · P1.9 · Clic para detalle</span>
+        <span class="kpi-card-sub">Trimestral desde M6 · Meta Año 1: 80 %</span>
       </button>
     `;
     document.querySelectorAll("#datos-cards [data-dkpi]").forEach((b) => {
       b.addEventListener("click", () => openKpiDialog(b.dataset.dkpi));
     });
 
-    // Radar Chart DAMA
+    // Chart 1: Ley 1581 Titulares monthly
+    const mesesLabels = Array.from({ length: state.mes }, (_, i) => fechaByMes.get(i + 1)?.etiqueta || `M${i + 1}`);
+    const enPlazo = Array.from({ length: state.mes }, (_, i) => D.fact_solicitud_titular.filter((s) => s.mes === i + 1 && s.en_plazo === "Sí").length);
+    const fueraPlazo = Array.from({ length: state.mes }, (_, i) => D.fact_solicitud_titular.filter((s) => s.mes === i + 1 && s.en_plazo !== "Sí").length);
+    destroyChart("chart-titulares");
+    charts["chart-titulares"] = new Chart(document.getElementById("chart-titulares"), {
+      type: "bar",
+      data: {
+        labels: mesesLabels,
+        datasets: [
+          { label: "En plazo", data: enPlazo, backgroundColor: COLORS.ok, borderRadius: 3 },
+          { label: "Fuera de plazo", data: fueraPlazo, backgroundColor: COLORS.bad, borderRadius: 3 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { stepSize: 2 } } },
+      },
+    });
+
+    // Chart 2: Dynamic DAT-02 & DAT-03 evolution up to state.mes
+    const sDat02 = computeKpiSeries(indById.get("DAT-02"), state.mes, "TODAS");
+    const sDat03 = computeKpiSeries(indById.get("DAT-03"), state.mes, "TODAS");
+    destroyChart("chart-datos-tendencia");
+    charts["chart-datos-tendencia"] = new Chart(document.getElementById("chart-datos-tendencia"), {
+      type: "line",
+      data: {
+        labels: mesesLabels,
+        datasets: [
+          { label: "DAT-02 Clasificados (%)", data: sDat02.values, borderColor: COLORS.warn, backgroundColor: "rgba(251, 191, 36, 0.14)", spanGaps: true, tension: 0.2, pointRadius: 4 },
+          { label: "DAT-03 Transferencias (%)", data: sDat03.values, borderColor: COLORS.brand, backgroundColor: COLORS.brandSoft, spanGaps: true, tension: 0.2, pointRadius: 4 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` } }, x: { grid: { display: false } } },
+      },
+    });
+
+    // Chart 3: Radar DAMA
     const areas = D.dmma.areas;
     destroyChart("chart-dama-radar");
     charts["chart-dama-radar"] = new Chart(document.getElementById("chart-dama-radar"), {
@@ -1095,22 +1132,8 @@
       data: {
         labels: areas.map((a) => a.area),
         datasets: [
-          {
-            label: "Madurez actual",
-            data: areas.map((a) => a.actual),
-            borderColor: COLORS.bad,
-            backgroundColor: "rgba(185, 28, 28, 0.16)",
-            pointBackgroundColor: COLORS.bad,
-            borderWidth: 2,
-          },
-          {
-            label: "Objetivo 24 meses",
-            data: areas.map((a) => a.objetivo),
-            borderColor: COLORS.navy,
-            backgroundColor: "rgba(27, 58, 92, 0.10)",
-            pointBackgroundColor: COLORS.navy,
-            borderWidth: 2,
-          },
+          { label: "Madurez actual (0,83)", data: areas.map((a) => a.actual), borderColor: COLORS.bad, backgroundColor: "rgba(248, 113, 113, 0.2)", pointBackgroundColor: COLORS.bad, borderWidth: 2 },
+          { label: "Objetivo 24m (2,63)", data: areas.map((a) => a.objetivo), borderColor: COLORS.brand, backgroundColor: "rgba(56, 189, 248, 0.12)", pointBackgroundColor: COLORS.brand, borderWidth: 2 },
         ],
       },
       options: {
@@ -1126,11 +1149,20 @@
           }
         },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { r: { min: 0, max: 5, ticks: { stepSize: 1, font: { size: 10 } }, pointLabels: { font: { size: 10.5 } } } },
+        scales: {
+          r: {
+            min: 0,
+            max: 5,
+            ticks: { stepSize: 1, backdropColor: "transparent", color: "#94a3b8", font: { size: 10 } },
+            grid: { color: "rgba(148, 163, 184, 0.22)" },
+            angleLines: { color: "rgba(148, 163, 184, 0.22)" },
+            pointLabels: { color: "#e2e8f0", font: { size: 10.5 } },
+          },
+        },
       },
     });
 
-    // Brechas Horizontal Bar Chart
+    // Chart 4: Brechas horizontal
     const sortedAreas = [...areas].sort((a, b) => b.brecha - a.brecha);
     destroyChart("chart-dama-brechas");
     charts["chart-dama-brechas"] = new Chart(document.getElementById("chart-dama-brechas"), {
@@ -1140,7 +1172,10 @@
         datasets: [{
           label: "Brecha (Objetivo − Actual)",
           data: sortedAreas.map((a) => a.brecha),
-          backgroundColor: sortedAreas.map((a) => a.semaforo === "Crítico" ? COLORS.bad : COLORS.warn),
+          backgroundColor: sortedAreas.map((a) => {
+            if (state.damaArea !== "Todas" && state.damaArea !== a.area) return COLORS.slateSoft;
+            return a.semaforo === "Crítico" ? COLORS.bad : COLORS.warn;
+          }),
           borderRadius: 4,
         }],
       },
@@ -1168,29 +1203,7 @@
             },
           },
         },
-        scales: { x: { min: 0, max: 3, grid: { color: "#eef2f6" } }, y: { ticks: { font: { size: 11 } }, grid: { display: false } } },
-      },
-    });
-
-    // Ley 1581 Titulares chart
-    const mesesLabels = Array.from({ length: state.mes }, (_, i) => fechaByMes.get(i + 1)?.etiqueta || `M${i + 1}`);
-    const enPlazo = Array.from({ length: state.mes }, (_, i) => D.fact_solicitud_titular.filter((s) => s.mes === i + 1 && s.en_plazo === "Sí").length);
-    const fueraPlazo = Array.from({ length: state.mes }, (_, i) => D.fact_solicitud_titular.filter((s) => s.mes === i + 1 && s.en_plazo !== "Sí").length);
-    destroyChart("chart-titulares");
-    charts["chart-titulares"] = new Chart(document.getElementById("chart-titulares"), {
-      type: "bar",
-      data: {
-        labels: mesesLabels,
-        datasets: [
-          { label: "En plazo", data: enPlazo, backgroundColor: COLORS.ok, borderRadius: 3 },
-          { label: "Fuera de plazo", data: fueraPlazo, backgroundColor: COLORS.bad, borderRadius: 3 },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { stepSize: 2 }, grid: { color: "#eef2f6" } } },
+        scales: { x: { min: 0, max: 3 }, y: { ticks: { font: { size: 11 } }, grid: { display: false } } },
       },
     });
 
@@ -1198,15 +1211,15 @@
   }
 
   function renderDatosTables() {
-    // Hoja de ruta
     const ruta = D.dmma.iniciativas.filter((ini) => {
       if (state.damaArea !== "Todas" && ini.area !== state.damaArea) return false;
       if (state.damaOla !== "Todas" && !ini.horizonte.startsWith(state.damaOla)) return false;
       return true;
     });
+    document.getElementById("lbl-dama-ruta-count").textContent = `${ruta.length} de 18`;
     const rtbody = document.querySelector("#tbl-dama-ruta tbody");
     rtbody.innerHTML = ruta.map((ini) => {
-      const olaClass = ini.horizonte.startsWith("Q1") ? "badge-bad" : ini.horizonte.startsWith("Q2") ? "badge-warn" : "badge-navy";
+      const olaClass = ini.horizonte.startsWith("Q1") ? "badge-bad" : ini.horizonte.startsWith("Q2") ? "badge-warn" : "badge-brand";
       return `
         <tr class="clickable" data-inic="${esc(ini.id_criterio)}">
           <td class="code-cell">${esc(ini.id_criterio)}</td>
@@ -1231,19 +1244,18 @@
       });
     });
 
-    // 44 Reactivos
     const q = state.damaSearch;
     const reactivos = D.dmma.reactivos.filter((r) => {
       if (state.damaArea !== "Todas" && r.area !== state.damaArea) return false;
       if (q && !`${r.id} ${r.area} ${r.dimension} ${r.pregunta} ${r.evidencia}`.toLowerCase().includes(q)) return false;
       return true;
     });
+    document.getElementById("lbl-dama-react-count").textContent = `${reactivos.length} de 44`;
     const qtbody = document.querySelector("#tbl-dama-reactivos tbody");
     qtbody.innerHTML = reactivos.map((r) => `
       <tr class="clickable" data-react="${esc(r.id)}">
         <td class="code-cell">${esc(r.id)}</td>
         <td>${esc(r.area)}</td>
-        <td>${esc(r.dimension)}</td>
         <td class="num">${r.actual}</td>
         <td class="num">${r.objetivo}</td>
         <td class="num"><span class="badge ${r.brecha >= 2 ? "badge-bad" : r.brecha === 1 ? "badge-warn" : "badge-ok"}">${r.brecha}</span></td>
@@ -1263,7 +1275,7 @@
   }
 
   // ======================================================================
-  // PANEL 4: GOBIERNO DE IA (ISO/IEC 42001)
+  // PANEL 4: GOBIERNO DE IA
   // ======================================================================
   function getActiveIaSystems() {
     return D.fact_sistema_ia.filter((s) => s.mes_identificado <= state.mes && (state.celula === "TODAS" || s.id_celula === state.celula));
@@ -1281,24 +1293,25 @@
     const ia01 = computeKpiAt(indById.get("IA-01"), state.mes, state.celula);
     const ia02 = computeKpiAt(indById.get("IA-02"), state.mes, state.celula);
 
+    const scopeTag = state.celula === "TODAS" ? "12 células" : state.celula;
     document.getElementById("ia-cards").innerHTML = `
       <button type="button" class="kpi-card accent-ok" data-iakpi="KPI-08">
-        <span class="kpi-card-label">Inventario IA (KPI-08)</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Inventario IA (KPI-08)</span><span class="kpi-scope-tag">${scopeTag}</span></div>
         <span class="kpi-card-value">${fmtValueWithUnit(kpi08.valor, "%")}</span>
-        <span class="kpi-card-sub">${reg} de ${ident} sistemas registrados · Meta: 90 %</span>
+        <span class="kpi-card-sub">${reg} de ${ident} registrados al M${state.mes} · Meta: 90 %</span>
       </button>
       <button type="button" class="kpi-card accent-warn" data-iakpi="IA-01">
-        <span class="kpi-card-label">Con evaluación de riesgo (IA-01)</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Eval. de riesgo (IA-01)</span><span class="kpi-scope-tag">${scopeTag}</span></div>
         <span class="kpi-card-value">${fmtValueWithUnit(ia01.valor, "%")}</span>
         <span class="kpi-card-sub">${evalR} evaluados · ${Math.max(0, reg - evalR)} pendientes · Meta: 80 %</span>
       </button>
       <button type="button" class="kpi-card accent-ok" data-iakpi="IA-02">
-        <span class="kpi-card-label">Supervisión humana (IA-02)</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Supervisión humana (IA-02)</span><span class="kpi-scope-tag">${scopeTag}</span></div>
         <span class="kpi-card-value">${fmtValueWithUnit(ia02.valor, "%")}</span>
         <span class="kpi-card-sub">${sup} de ${reg} con control humano · Meta: 90 %</span>
       </button>
       <button type="button" class="kpi-card accent-warn" data-iakpi="KPI-04">
-        <span class="kpi-card-label">Adopción de IA en células (KPI-04)</span>
+        <div class="kpi-card-top"><span class="kpi-card-label">Adopción de IA (KPI-04)</span><span class="kpi-scope-tag">${scopeTag}</span></div>
         <span class="kpi-card-value">${fmtValueWithUnit(kpi04.valor, "%")}</span>
         <span class="kpi-card-sub">Meta Año 1: 85 % · Meta Año 2: 95 %</span>
       </button>
@@ -1307,29 +1320,22 @@
       b.addEventListener("click", () => openKpiDialog(b.dataset.iakpi));
     });
 
-    // Funnel Chart
     destroyChart("chart-ia-embudo");
     charts["chart-ia-embudo"] = new Chart(document.getElementById("chart-ia-embudo"), {
       type: "bar",
       data: {
-        labels: ["1. Identificados", "2. Registrados (KPI-08)", "3. Supervisión humana (IA-02)", "4. Evaluación de riesgo (IA-01)"],
-        datasets: [{
-          label: "Sistemas de IA",
-          data: [ident, reg, sup, evalR],
-          backgroundColor: [COLORS.navy, "#2563eb", COLORS.ok, COLORS.warn],
-          borderRadius: 4,
-        }],
+        labels: ["1. Identificados", "2. Registrados (KPI-08)", "3. Supervisión humana (IA-02)", "4. Evaluación riesgo (IA-01)"],
+        datasets: [{ label: "Sistemas de IA", data: [ident, reg, sup, evalR], backgroundColor: [COLORS.brand, COLORS.indigo, COLORS.ok, COLORS.warn], borderRadius: 4 }],
       },
       options: {
         indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { x: { beginAtZero: true, grid: { color: "#eef2f6" } }, y: { grid: { display: false } } },
+        scales: { x: { beginAtZero: true }, y: { grid: { display: false } } },
       },
     });
 
-    // Risk x Personal Data
     const risks = ["Alto", "Medio", "Bajo"];
     destroyChart("chart-ia-riesgo");
     charts["chart-ia-riesgo"] = new Chart(document.getElementById("chart-ia-riesgo"), {
@@ -1338,7 +1344,7 @@
         labels: risks,
         datasets: [
           { label: "Usa datos personales (Sí)", data: risks.map((rk) => sys.filter((s) => s.nivel_riesgo === rk && s.usa_datos_personales === "Sí").length), backgroundColor: COLORS.bad, borderRadius: 4 },
-          { label: "Sin datos personales (No)", data: risks.map((rk) => sys.filter((s) => s.nivel_riesgo === rk && s.usa_datos_personales !== "Sí").length), backgroundColor: "#64748b", borderRadius: 4 },
+          { label: "Sin datos personales (No)", data: risks.map((rk) => sys.filter((s) => s.nivel_riesgo === rk && s.usa_datos_personales !== "Sí").length), backgroundColor: COLORS.slateSoft, borderRadius: 4 },
         ],
       },
       options: {
@@ -1350,24 +1356,21 @@
             state.iaFilter = rk === "Alto" ? "Alto" : "Todos";
             syncPressed("#filter-ia-riesgo button", "iarisk", state.iaFilter);
             renderIaTable();
+            renderActiveChips();
           }
         },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { stepSize: 2 }, grid: { color: "#eef2f6" } } },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { stepSize: 2 } } },
       },
     });
 
-    // Type doughnut
     const tipos = [...new Set(sys.map((s) => s.tipo))];
     destroyChart("chart-ia-tipo");
     charts["chart-ia-tipo"] = new Chart(document.getElementById("chart-ia-tipo"), {
       type: "doughnut",
       data: {
         labels: tipos,
-        datasets: [{
-          data: tipos.map((t) => sys.filter((s) => s.tipo === t).length),
-          backgroundColor: [COLORS.navy, "#2563eb", "#0f766e", "#d97706", "#64748b", "#7c3aed"],
-        }],
+        datasets: [{ data: tipos.map((t) => sys.filter((s) => s.tipo === t).length), backgroundColor: [COLORS.brand, COLORS.indigo, COLORS.ok, COLORS.warn, COLORS.bad, "#94a3b8"], borderColor: "#111b30", borderWidth: 2 }],
       },
       options: {
         responsive: true,
@@ -1376,21 +1379,20 @@
       },
     });
 
-    // IA Hallazgos panel
     const altoConDatos = sys.filter((s) => s.nivel_riesgo === "Alto" && s.usa_datos_personales === "Sí").length;
     const sinEval = sys.filter((s) => s.mes_registrado !== null && s.mes_registrado <= state.mes && (s.mes_evaluacion_riesgo === null || s.mes_evaluacion_riesgo > state.mes)).length;
     document.getElementById("ia-hallazgos").innerHTML = `
       <div class="alert-item sev-bad">
         <div class="alert-head"><span class="alert-title">Inconsistencia en KPI-03 (METI03 vs. fase 3)</span><span class="badge badge-bad">PETI v1.1</span></div>
-        <p class="alert-desc">METI03 fija 1 caso de IA en producción al mes 12, pero los proyectos P3.1 (RAG) y P3.3 (agente conversacional) inician en el mes 13. El Comité debe ajustar la meta o aprobar un piloto temprano.</p>
+        <p class="alert-desc">METI03 fija 1 caso en producción al mes 12, pero P3.1 y P3.3 arrancan en mes 13.</p>
       </div>
       <div class="alert-item sev-warn">
         <div class="alert-head"><span class="alert-title">${sinEval} sistema(s) registrado(s) sin evaluación de riesgo</span><span class="badge badge-warn">ISO 42001</span></div>
-        <p class="alert-desc">Bloquea el pase a producción bajo el Manual de IA Responsable (P1.2) y mantiene IA-01 por debajo de la meta del 80 %.</p>
+        <p class="alert-desc">Pendientes de evaluación antes de pasar a producción bajo P1.2.</p>
       </div>
       <div class="alert-item sev-warn">
         <div class="alert-head"><span class="alert-title">${altoConDatos} sistema(s) de riesgo Alto con datos personales</span><span class="badge badge-warn">Ley 1581 + P1.4</span></div>
-        <p class="alert-desc">Exigen permisos como código (P1.4), registro de transferencias (P1.9) y validación periódica de supervisión humana (IA-02).</p>
+        <p class="alert-desc">Requieren permisos como código (P1.4) y registro de transferencias (P1.9).</p>
       </div>
     `;
 
@@ -1403,12 +1405,12 @@
     else if (state.iaFilter === "SinEval") sys = sys.filter((s) => s.mes_evaluacion_riesgo === null || s.mes_evaluacion_riesgo > state.mes);
     else if (state.iaFilter === "DatosPers") sys = sys.filter((s) => s.usa_datos_personales === "Sí");
 
+    document.getElementById("lbl-ia-count").textContent = `${sys.length} sistemas`;
     const tbody = document.querySelector("#tbl-sistemas-ia tbody");
     tbody.innerHTML = sys.map((s) => {
       const regOk = s.mes_registrado !== null && s.mes_registrado <= state.mes;
       const evalOk = s.mes_evaluacion_riesgo !== null && s.mes_evaluacion_riesgo <= state.mes;
       const est = !regOk ? "Sin registrar" : !evalOk ? "Sin eval. riesgo" : "Gobernado";
-      const estCls = est === "Gobernado" ? "badge-ok" : est === "Sin eval. riesgo" ? "badge-warn" : "badge-bad";
       return `
         <tr class="clickable" data-iasys="${esc(s.id_sistema)}">
           <td class="code-cell">${esc(s.id_sistema)}</td>
@@ -1418,7 +1420,7 @@
           <td><span class="badge ${riskBadgeClass(s.nivel_riesgo)}">${esc(s.nivel_riesgo)}</span></td>
           <td>${esc(s.usa_datos_personales)}</td>
           <td>${esc(s.supervision_humana)}</td>
-          <td><span class="badge ${estCls}">${esc(est)}</span></td>
+          <td><span class="badge ${statusBadgeClass(est)}">${esc(est)}</span></td>
         </tr>
       `;
     }).join("");
@@ -1435,13 +1437,13 @@
           ["Supervisión humana", s.supervision_humana],
           ["Mes identificado / registrado", `M${s.mes_identificado} / ${s.mes_registrado ? `M${s.mes_registrado}` : "Pendiente"}`],
           ["Evaluación de riesgo", s.mes_evaluacion_riesgo ? `M${s.mes_evaluacion_riesgo}` : "Pendiente"],
-        ], `<p><strong>Estado de controles ISO/IEC 42001 al mes ${state.mes}:</strong> Inventario ${regOk ? "cumplido" : "pendiente"} · Evaluación de riesgo ${evalOk ? "cumplida" : "pendiente"} · Supervisión humana: ${esc(s.supervision_humana)}.</p>`);
+        ], `<p><strong>Controles ISO/IEC 42001 al mes ${state.mes}:</strong> Inventario ${regOk ? "cumplido" : "pendiente"} · Evaluación de riesgo ${evalOk ? "cumplida" : "pendiente"} · Supervisión humana: ${esc(s.supervision_humana)}.</p>`);
       });
     });
   }
 
   // ======================================================================
-  // PANEL 5: SIMULADOR Y BITÁCORA DE DECISIONES
+  // PANEL 5: SIMULADOR Y BITÁCORA
   // ======================================================================
   function renderDecisiones() {
     renderSimulador();
@@ -1454,7 +1456,6 @@
     const choque = document.getElementById("sim-choque-mttr").checked;
     const ola = Number(document.getElementById("sim-dama-ola").value);
 
-    // Exact baseline & sensitivity numbers grounded in repo deliverables
     const base = { dama: 0.83, cobit: 1.23, eis: 21, kpiBueno: 6, riesgosAltos: 2 };
     let dama = base.dama;
     let cobit = base.cobit;
@@ -1462,31 +1463,25 @@
     let kpiBueno = base.kpiBueno;
     let riesgosAltos = base.riesgosAltos;
 
-    // Sensitivity ISO 27001 (exact figures from autoevaluacion-gobierno-ti.md, diagnosticos-cobit.md, DMMA)
     if (!isoOk) {
       dama -= 0.02;
       cobit -= 0.10;
       eis -= 2;
-      kpiBueno -= 1; // KPI-07 drops
-      riesgosAltos += 1; // R02 returns to Alto
+      kpiBueno -= 1;
+      riesgosAltos += 1;
     }
-
-    // Adelantar P2.8 a Fase 1 (+9 pts EIS, unlocks 7 high-risk COBIT objectives, lifts Gobierno de Datos)
     if (p28) {
       eis += 9;
       cobit += 0.45;
       dama += 0.34;
     }
-
-    // Plan de choque MTTR (P2.2 + P2.3) y rotación (P2.1)
     if (choque) {
-      kpiBueno += 2; // KPI-05 and KPI-10 move to Bueno
-      riesgosAltos = Math.max(0, riesgosAltos - 2); // R03 & R06 drop from Alto
+      kpiBueno += 2;
+      riesgosAltos = Math.max(0, riesgosAltos - 2);
       cobit += 0.18;
       eis += 2;
     }
 
-    // DAMA Waves progression (0 -> 0.83, 1 -> +0.62, 2 -> +1.28, 3 -> +1.80 => 2.63)
     const olaLabels = [
       "Línea base actual (0,83)",
       "Ola 1: + 6 Quick Wins (0–3 meses)",
@@ -1511,31 +1506,11 @@
     };
 
     document.getElementById("sim-metrics").innerHTML = `
-      <div class="sim-metric-box">
-        <span>DAMA-DMBOK2</span>
-        <strong>${fmtNum(dama, 2)} / 5</strong>
-        ${deltaHtml(dama, base.dama, 2)}
-      </div>
-      <div class="sim-metric-box">
-        <span>COBIT 2019</span>
-        <strong>${fmtNum(cobit, 2)} / 5</strong>
-        ${deltaHtml(cobit, base.cobit, 2)}
-      </div>
-      <div class="sim-metric-box">
-        <span>EIS Gobierno TI</span>
-        <strong>${eis} / 62 pts</strong>
-        ${deltaHtml(eis, base.eis, 0)}
-      </div>
-      <div class="sim-metric-box">
-        <span>KPIs en Bueno</span>
-        <strong>${kpiBueno} / 18</strong>
-        ${deltaHtml(kpiBueno, base.kpiBueno, 0)}
-      </div>
-      <div class="sim-metric-box">
-        <span>Riesgos Altos</span>
-        <strong>${riesgosAltos}</strong>
-        ${deltaHtml(riesgosAltos, base.riesgosAltos, 0, true)}
-      </div>
+      <div class="sim-metric-box"><span>DAMA-DMBOK2</span><strong>${fmtNum(dama, 2)} / 5</strong>${deltaHtml(dama, base.dama, 2)}</div>
+      <div class="sim-metric-box"><span>COBIT 2019</span><strong>${fmtNum(cobit, 2)} / 5</strong>${deltaHtml(cobit, base.cobit, 2)}</div>
+      <div class="sim-metric-box"><span>EIS Gobierno TI</span><strong>${eis} / 62 pts</strong>${deltaHtml(eis, base.eis, 0)}</div>
+      <div class="sim-metric-box"><span>KPIs en Bueno</span><strong>${kpiBueno} / 18</strong>${deltaHtml(kpiBueno, base.kpiBueno, 0)}</div>
+      <div class="sim-metric-box"><span>Riesgos Altos</span><strong>${riesgosAltos}</strong>${deltaHtml(riesgosAltos, base.riesgosAltos, 0, true)}</div>
     `;
 
     destroyChart("chart-simulador");
@@ -1547,13 +1522,13 @@
           {
             label: "Estado actual (base)",
             data: [(base.dama / 5) * 100, (base.cobit / 5) * 100, (base.eis / 62) * 100, (base.kpiBueno / 18) * 100].map((x) => Math.round(x * 10) / 10),
-            backgroundColor: "#94a3b8",
+            backgroundColor: COLORS.slateSoft,
             borderRadius: 4,
           },
           {
             label: "Escenario simulado",
             data: [(dama / 5) * 100, (cobit / 5) * 100, (eis / 62) * 100, (kpiBueno / 18) * 100].map((x) => Math.round(x * 10) / 10),
-            backgroundColor: isoOk ? COLORS.navy : COLORS.bad,
+            backgroundColor: isoOk ? COLORS.brand : COLORS.bad,
             borderRadius: 4,
           },
         ],
@@ -1562,7 +1537,7 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
-        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` }, grid: { color: "#eef2f6" } }, x: { grid: { display: false } } },
+        scales: { y: { min: 0, max: 100, ticks: { callback: (v) => `${v}%` } }, x: { grid: { display: false } } },
       },
     });
   }
@@ -1571,6 +1546,7 @@
     const all = [...D.fact_decision, ...state.customDecisions]
       .filter((d) => d.mes <= state.mes || d.custom)
       .filter((d) => state.celula === "TODAS" || d.celula === "OPE" || d.celula === state.celula)
+      .filter((d) => state.decFoco === "Todos" || d.foco === state.decFoco)
       .reverse();
 
     document.getElementById("btn-clear-custom-dec").hidden = state.customDecisions.length === 0;
@@ -1578,7 +1554,7 @@
     tbody.innerHTML = all.map((d) => `
       <tr>
         <td class="code-cell">${esc(d.fecha)}</td>
-        <td><span class="badge ${d.instancia === "Comité Directivo" ? "badge-navy" : "badge-neutral"}">${esc(d.instancia)}</span></td>
+        <td><span class="badge ${d.instancia === "Comité Directivo" ? "badge-brand" : "badge-neutral"}">${esc(d.instancia)}</span></td>
         <td>${esc(d.foco)}</td>
         <td>${esc(d.celula)}</td>
         <td><strong>${esc(d.decision)}</strong><br><span class="badge-muted">${esc(d.justificacion)}</span></td>
@@ -1614,10 +1590,7 @@
     const all = [...D.fact_decision, ...state.customDecisions];
     const headers = ["fecha", "instancia", "foco", "celula", "responsable", "id_indicador", "id_proyecto", "justificacion", "decision"];
     const lines = [headers.join(",")];
-    for (const d of all) {
-      const row = headers.map((h) => `"${String(d[h] ?? "").replace(/"/g, '""')}"`);
-      lines.push(row.join(","));
-    }
+    for (const d of all) lines.push(headers.map((h) => `"${String(d[h] ?? "").replace(/"/g, '""')}"`).join(","));
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1628,7 +1601,7 @@
   }
 
   // ======================================================================
-  // NATIVE <DIALOG> DRILL-DOWN MODALS
+  // MODALES NATIVOS <DIALOG>
   // ======================================================================
   function openSimpleDialog(kicker, title, kvPairs, extraHtml) {
     destroyDialogCharts();
@@ -1650,8 +1623,7 @@
     document.getElementById("dialog-kicker").textContent = `Hoja de vida · ${ind.id_indicador} · Dominio ${ind.dominio}`;
     document.getElementById("dialog-title").textContent = ind.nombre;
 
-    const body = document.getElementById("dialog-body");
-    body.innerHTML = `
+    document.getElementById("dialog-body").innerHTML = `
       <div class="kv-grid">
         <div class="kv-item"><span>Valor al corte (M${state.mes})</span><strong>${esc(fmtValueWithUnit(res.valor, ind.unidad))}</strong></div>
         <div class="kv-item"><span>Meta Año 1 / Año 2</span><strong>${esc(fmtValueWithUnit(ind.meta_mes12, ind.unidad))} / ${esc(fmtValueWithUnit(ind.meta_mes24, ind.unidad))}</strong></div>
@@ -1660,14 +1632,14 @@
         <div class="kv-item"><span>Principio ISO/IEC 38500</span><strong>${esc(ind.seccion_principio)} ${esc(princ ? princ.nombre_es : "")}</strong></div>
         <div class="kv-item"><span>Tarea · Proyecto correctivo</span><strong>${esc(tarea ? tarea.tarea : "")} · ${esc(ind.proyecto_corrige)}</strong></div>
       </div>
-      <p style="margin:0;font-size:0.84rem;color:var(--ink-muted)"><strong>Fórmula:</strong> ${esc(ind.formula)} · <strong>Línea base:</strong> ${esc(ind.linea_base)} · <strong>Origen:</strong> ${esc(ind.origen)}</p>
+      <p style="margin:0;font-size:0.82rem;color:var(--ink-muted)"><strong>Fórmula:</strong> ${esc(ind.formula)} · <strong>Línea base:</strong> ${esc(ind.linea_base)} · <strong>Origen:</strong> ${esc(ind.origen)}</p>
       <div>
-        <h2 style="margin:0 0 0.4rem;font-size:0.9rem;color:var(--navy)">Evolución mensual (Mes 1 a Mes ${state.mes})</h2>
+        <h2 style="margin:0 0 0.4rem;font-size:0.88rem;color:var(--brand)">Evolución mensual (Mes 1 a Mes ${state.mes})</h2>
         <div class="dialog-chart-box"><canvas id="dlg-chart-trend"></canvas></div>
       </div>
       ${ind.nivel === "Célula" ? `
         <div>
-          <h2 style="margin:0 0 0.4rem;font-size:0.9rem;color:var(--navy)">Desglose por célula al corte (clic en barra para filtrar)</h2>
+          <h2 style="margin:0 0 0.4rem;font-size:0.88rem;color:var(--brand)">Desglose por célula al corte (clic en barra para filtrar)</h2>
           <div class="dialog-chart-box"><canvas id="dlg-chart-cells"></canvas></div>
         </div>
       ` : ""}
@@ -1682,7 +1654,7 @@
       data: {
         labels: series.labels,
         datasets: [
-          { label: "Valor reportado", data: series.values, borderColor: COLORS.navy, backgroundColor: COLORS.navySoft, fill: true, spanGaps: true, tension: 0.2 },
+          { label: "Valor reportado", data: series.values, borderColor: COLORS.brand, backgroundColor: COLORS.brandSoft, fill: true, spanGaps: true, tension: 0.2 },
           { label: "Meta", data: series.metas, borderColor: COLORS.bad, borderDash: [5, 4], pointRadius: 0 },
         ],
       },
@@ -1740,7 +1712,7 @@
         <div class="kv-item"><span>Ventana planeada / fin real</span><strong>M${p.mes_inicio}–M${p.mes_fin_plan} / ${p.mes_fin_real ? `M${p.mes_fin_real}` : "Pendiente"}</strong></div>
       </div>
       <div class="dialog-chart-box"><canvas id="dlg-chart-proy"></canvas></div>
-      ${decs.length ? `<p style="margin:0;font-size:0.82rem"><strong>Decisiones vinculadas (${decs.length}):</strong> ${decs.map((d) => `[${esc(d.fecha)}] ${esc(d.decision)}`).join(" | ")}</p>` : ""}
+      ${decs.length ? `<p style="margin:0;font-size:0.81rem"><strong>Decisiones vinculadas (${decs.length}):</strong> ${decs.map((d) => `[${esc(d.fecha)}] ${esc(d.decision)}`).join(" | ")}</p>` : ""}
     `;
     document.getElementById("detail-dialog").showModal();
 
@@ -1750,7 +1722,7 @@
         labels: hist.map((h) => fechaByMes.get(h.mes)?.etiqueta || `M${h.mes}`),
         datasets: [
           { label: "Avance planeado (%)", data: hist.map((h) => h.avance_plan), borderColor: COLORS.neutral, borderDash: [5, 4] },
-          { label: "Avance real (%)", data: hist.map((h) => h.avance_real), borderColor: COLORS.navy, backgroundColor: COLORS.navySoft, fill: true },
+          { label: "Avance real (%)", data: hist.map((h) => h.avance_real), borderColor: COLORS.brand, backgroundColor: COLORS.brandSoft, fill: true },
         ],
       },
       options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } }, plugins: { legend: { position: "bottom" } } },
@@ -1773,13 +1745,12 @@
       ["Horizonte PETI", D.meta.horizonte],
       ["Fecha de generación", D.meta.fecha_generacion],
     ], `
-      <p style="margin:0;font-size:0.84rem">${esc(D.meta.nota_datos)}</p>
-      <p style="margin:0;font-size:0.84rem"><strong>Reglas de cálculo:</strong> cada indicador suma numeradores y denominadores antes de dividir (replicando <code>medidas.dax</code> y validado al 100 % contra <code>control_corte_mes12.csv</code>). Los indicadores de alcance <em>Operación</em> conservan su valor global cuando se filtra por célula.</p>
-      <p style="margin:0;font-size:0.84rem"><strong>Confidencialidad:</strong> los nombres comerciales de herramientas de la cuenta analizada (<code>PRV-001</code>) se omiten; las prácticas se describen por categoría genérica conforme al registro de evidencias.</p>
+      <p style="margin:0;font-size:0.83rem">${esc(D.meta.nota_datos)}</p>
+      <p style="margin:0;font-size:0.83rem"><strong>Reglas de cálculo:</strong> cada indicador suma numeradores y denominadores antes de dividir (replicando <code>medidas.dax</code> y validado al 100 % contra <code>control_corte_mes12.csv</code>). Los indicadores etiquetados <em>Operación</em> conservan su valor global cuando se filtra por célula.</p>
+      <p style="margin:0;font-size:0.83rem"><strong>Confidencialidad:</strong> los nombres comerciales de herramientas de la cuenta analizada (<code>PRV-001</code>) se omiten y se expresan por categoría genérica.</p>
     `);
   }
 
-  // Boot
   window.addEventListener("DOMContentLoaded", () => {
     initControls();
     renderAll();
