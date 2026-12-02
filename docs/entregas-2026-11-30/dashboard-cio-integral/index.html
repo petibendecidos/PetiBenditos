@@ -53,6 +53,10 @@
             <span class="nav-num">05</span>
             <span><strong>Decisiones y Simulador</strong><small>Escenarios · Bitácora CSV</small></span>
           </button>
+          <button type="button" role="tab" id="tab-pronosticos" aria-selected="false" data-panel="panel-pronosticos">
+            <span class="nav-num">06</span>
+            <span><strong>Pronósticos</strong><small>Proyecciones · Error histórico</small></span>
+          </button>
         </div>
       </nav>
 
@@ -175,6 +179,31 @@
               <option value="Gobierno de Datos">Gobierno de Datos</option>
               <option value="Gobierno de IA">Gobierno de IA</option>
             </select>
+          </div>
+        </div>
+
+        <div class="contextual-filters" id="ctx-filters-pronosticos" hidden>
+          <span class="sidebar-section-title">Filtros de pronósticos</span>
+          <div class="control-group">
+            <label for="filter-forecast-indicator">Indicador para explorar</label>
+            <select id="filter-forecast-indicator"></select>
+          </div>
+          <div class="control-group">
+            <label for="filter-forecast-horizon">Horizonte de pronóstico</label>
+            <select id="filter-forecast-horizon">
+              <option value="1">Próximo mes</option>
+              <option value="2">Próximos 2 meses</option>
+              <option value="3" selected>Próximos 3 meses</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="filter-forecast-method">Método</label>
+            <select id="filter-forecast-method">
+              <option value="auto">Automático · Menor error</option>
+              <option value="linear">Tendencia lineal</option>
+              <option value="naive">Último valor conocido</option>
+            </select>
+            <small class="control-note">Se ajusta con hasta 6 reportes mensuales consecutivos. El corte global limita toda la información utilizada.</small>
           </div>
         </div>
 
@@ -774,6 +803,70 @@
                 </form>
               </article>
             </div>
+          </div>
+        </section>
+        <section id="panel-pronosticos" role="tabpanel" aria-labelledby="tab-pronosticos" class="tab-panel" hidden>
+          <div class="panel-inner">
+            <div class="forecast-notice" role="note">
+              <strong>Pronóstico estadístico · Uso académico</strong>
+              <p>Estima valores futuros con la información disponible al corte. Las series operativas son sintéticas, como se declara en Fuentes; los resultados requieren validación con datos reales antes de uso operativo.</p>
+            </div>
+
+            <div id="forecast-stats" class="forecast-stats" aria-live="polite"></div>
+
+            <article class="card">
+              <header class="card-header">
+                <div>
+                  <h3 id="forecast-chart-title">Histórico y pronóstico del indicador</h3>
+                  <p class="card-hint">Línea continua: reportado. Línea discontinua: pronóstico. El área sombreada usa errores retrospectivos y no tiene una cobertura estadística garantizada.</p>
+                </div>
+              </header>
+              <p id="forecast-explanation" class="forecast-explanation"></p>
+              <div class="chart-box chart-forecast"><canvas id="chart-forecast"></canvas></div>
+            </article>
+
+            <article class="card">
+              <header class="card-header">
+                <div>
+                  <h3>Pronósticos y disponibilidad de los 18 indicadores</h3>
+                  <p class="card-hint">Selecciona una fila para explorar su serie. Las metas de M12 o M24 son referencias del catálogo; no se inventan metas mensuales intermedias.</p>
+                </div>
+                <span id="forecast-count" class="badge-muted"></span>
+              </header>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Pronósticos por indicador">
+                <table id="tbl-forecasts" class="data-table">
+                  <thead><tr><th>Indicador</th><th>Alcance</th><th class="num">Reportes</th><th class="num">Último valor</th><th class="num" id="forecast-target-heading">Pronóstico</th><th>Rango de referencia</th><th>Método / disponibilidad</th><th class="num">Error reservado</th><th>Referencia del catálogo</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card">
+              <header class="card-header">
+                <div>
+                  <h3>Comprobación retrospectiva del indicador seleccionado</h3>
+                  <p class="card-hint">Cada predicción usa datos anteriores al mes pronosticado, con el mismo horizonte elegido. Tres cortes seleccionan el método; el último se reserva para evaluarlo.</p>
+                </div>
+              </header>
+              <p id="forecast-validation-summary" class="forecast-explanation"></p>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Evaluación retrospectiva de pronósticos">
+                <table id="tbl-forecast-validation" class="data-table">
+                  <thead><tr><th>Mes pronosticado</th><th>Datos hasta</th><th class="num">Reportado</th><th class="num">Último valor</th><th class="num">Tendencia lineal</th><th class="num">Error del elegido</th><th>Uso del corte</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
+
+            <details class="forecast-method">
+              <summary>Cómo se calcula y qué límites tiene</summary>
+              <div>
+                <p>Se utilizan únicamente reportes registrados en la serie académica hasta el corte, sin rellenar meses sin reporte. Para proyectar a h meses se requieren al menos h + 6 reportes mensuales consecutivos y un reporte en el mes de corte. Los indicadores binarios quedan excluidos.</p>
+                <p>Se comparan el último valor conocido y una regresión lineal por mínimos cuadrados sobre un máximo de 6 observaciones. La elección automática utiliza el error absoluto medio (MAE) de 3 cortes históricos. En empate se conserva el último valor. Un cuarto corte, el más reciente, se reserva para medir el error del método elegido; una sola prueba reservada no demuestra capacidad predictiva general.</p>
+                <p>El rango de referencia es el pronóstico más o menos el mayor error absoluto de los 4 cortes históricos para cada paso del horizonte. No es un intervalo de confianza ni una probabilidad de cumplimiento. Los porcentajes de cobertura se limitan a 0–100 %, las horas y cantidades a valores no negativos y la ejecución acumulada del PETI a valores que no disminuyan; los errores se calculan después de aplicar los mismos límites.</p>
+                <p>No se modelan estacionalidad, cambios estructurales ni efectos causales de proyectos. El simulador de decisiones conserva sus supuestos propios y no modifica estos pronósticos. Un error histórico bajo en una serie corta o sintética no garantiza aciertos futuros.</p>
+                <p>Referencias metodológicas: <a href="https://otexts.com/fpp3/toolbox.html" target="_blank" rel="noopener noreferrer">Hyndman y Athanasopoulos, métodos de referencia y evaluación temporal</a>; <a href="https://www.itl.nist.gov/div898/handbook/pmd/section1/pmd141.htm" target="_blank" rel="noopener noreferrer">NIST, regresión por mínimos cuadrados y límites de extrapolación</a>.</p>
+              </div>
+            </details>
           </div>
         </section>
       </main>

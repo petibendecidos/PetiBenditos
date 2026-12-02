@@ -104,6 +104,10 @@
       title: "Decisiones y simulador",
       ctxId: "ctx-filters-decisiones",
     },
+    "panel-pronosticos": {
+      title: "Pronósticos",
+      ctxId: "ctx-filters-pronosticos",
+    },
   };
 
   const state = {
@@ -121,6 +125,9 @@
     damaSearch: "",
     iaFilter: "Todos",
     decFoco: "Todos",
+    forecastIndicator: "KPI-05",
+    forecastHorizon: 3,
+    forecastMethod: "auto",
     customDecisions: loadCustomDecisions(),
   };
 
@@ -129,6 +136,7 @@
   let simulatorExportRows = [];
   let exportSelection = [];
   let exportToastTimer;
+  let forecastSnapshot = null;
 
   const fechaByMes = new Map(D.dim_fecha.map((f) => [f.mes, f]));
   const tareaById = new Map(D.dim_tarea.map((t) => [t.id_tarea, t]));
@@ -191,7 +199,7 @@
       "chart-ia-embudo": " sistemas", "chart-ia-riesgo": " sistemas",
       "chart-ia-tipo": " sistemas", "chart-simulador": " %", "dlg-chart-proy": " %",
     };
-    const isKpi = id === "dlg-chart-trend" || id === "dlg-chart-cells";
+    const isKpi = id === "dlg-chart-trend" || id === "dlg-chart-cells" || id === "chart-forecast";
     const ind = isKpi ? indById.get(ctx.chart.canvas.dataset.indicator) : null;
     const formatted = ind ? fmtValueWithUnit(val, ind.unidad) : `${fmtNum(val, Number.isInteger(val) ? 0 : 2)}${units[id] || ""}`;
     return `${ctx.dataset.label || ctx.label}: ${formatted}`;
@@ -227,6 +235,9 @@
       "chart-simulador": "Operación · Base fija → Escenario propuesto",
       "tbl-decisiones": `Operación + ${cell} · Corte ${cut} + registros locales`,
       "form-decision": `Operación + ${cell} · Corte ${cut} · Registro local`,
+      "chart-forecast": `${indById.get(state.forecastIndicator)?.nivel === "Operación" ? "Operación" : cell} · Reportes hasta ${cut} · Pronóstico a ${state.forecastHorizon} mes(es)`,
+      "tbl-forecasts": `Operación + ${cell} · Reportes hasta ${cut} · Proyecciones académicas`,
+      "tbl-forecast-validation": `${indById.get(state.forecastIndicator)?.nivel === "Operación" ? "Operación" : cell} · Evaluación retrospectiva a ${state.forecastHorizon} mes(es) · Hasta ${cut}`,
     };
     document.querySelectorAll(".tab-panel .card").forEach((card) => {
       const content = card.querySelector("canvas, table, .alerts-list, form");
@@ -334,6 +345,9 @@
   }
 
   function applicableExportFilters(id) {
+    if (["chart-forecast", "tbl-forecasts", "tbl-forecast-validation"].includes(id)) {
+      return `Horizonte: ${state.forecastHorizon} mes(es); Método solicitado: ${FORECAST_METHODS[state.forecastMethod]}${id === "tbl-forecasts" ? "; Todos los indicadores" : `; Indicador: ${state.forecastIndicator}`}`;
+    }
     const task = state.isoTask ? tareaById.get(state.isoTask)?.tarea : null;
     const summary = [["Dominio", state.dominio, "Todos"], ["Tarea ISO", task, null]];
     const filters = {
@@ -390,6 +404,7 @@
     const title = card?.querySelector("h3")?.textContent || "Indicadores destacados";
     const scope = card?.querySelector(".card-scope")?.textContent || "Operación y células · Alcance por registro";
     const kind = id === "sim-metrics" || id === "chart-simulador" ? "Escenario propuesto" : ["chart-marcos", "chart-cobit-dominios", "tbl-cobit", "tbl-riesgos", "chart-dama-radar", "chart-dama-brechas", "tbl-dama-ruta", "tbl-dama-reactivos"].includes(id) ? "Base fija" : id.endsWith("-cards") || id.includes("alertas") || id === "ia-hallazgos" ? "Alcance por registro" : "Reporte al corte";
+    if (["chart-forecast", "tbl-forecasts", "tbl-forecast-validation"].includes(id)) return snapshotForecastExport(id, title, scope);
     if (id === "chart-kpi-cumplimiento" || id === "tbl-resumen-kpis") {
       let results = getFilteredKpiResults().filter((r) => state.estadoKpi === "Todos" || r.estado === state.estadoKpi);
       if (id === "chart-kpi-cumplimiento") results = [...results].sort((a, b) => (a.cumplimiento ?? -1) - (b.cumplimiento ?? -1));
@@ -702,6 +717,230 @@
     return { labels, values, metas };
   }
 
+  // Capa predictiva independiente: el motor de indicadores conserva sus reglas.
+  const FORECAST_METHODS = { auto: "Automático", linear: "Tendencia lineal", naive: "Último valor" };
+
+  function boundForecast(value, indicator, lastValue) {
+    if (indicator.unidad === "%" && indicator.id_indicador !== "KPI-02") value = Math.max(0, Math.min(100, value));
+    if (["h", "número"].includes(indicator.unidad)) value = Math.max(0, value);
+    if (indicator.id_indicador === "KPI-01") value = Math.max(lastValue, value);
+    return value;
+  }
+
+  function predictFromHistory(history, targetMonth, method, indicator) {
+    const points = history.slice(-6);
+    const last = points[points.length - 1];
+    let value = last.value;
+    if (method === "linear") {
+      const meanX = points.reduce((sum, point) => sum + point.month, 0) / points.length;
+      const meanY = points.reduce((sum, point) => sum + point.value, 0) / points.length;
+      const sxx = points.reduce((sum, point) => sum + (point.month - meanX) ** 2, 0);
+      const sxy = points.reduce((sum, point) => sum + (point.month - meanX) * (point.value - meanY), 0);
+      value = meanY + (sxx ? sxy / sxx : 0) * (targetMonth - meanX);
+    }
+    return boundForecast(value, indicator, last.value);
+  }
+
+  function forecastBacktest(points, horizon, indicator) {
+    return points.slice(-4).map((actual, index) => {
+      const origin = actual.month - horizon;
+      const history = points.filter((point) => point.month <= origin).slice(-6);
+      return {
+        month: actual.month, origin, trainMonths: history.map((point) => point.month),
+        actual: actual.value,
+        naive: predictFromHistory(history, actual.month, "naive", indicator),
+        linear: predictFromHistory(history, actual.month, "linear", indicator),
+        role: index === 3 ? "Prueba reservada" : "Selección de método",
+      };
+    });
+  }
+
+  function computeForecast(indicator, cut, cell, horizon = 3, requestedMethod = "auto") {
+    horizon = Math.max(1, Math.min(3, Number(horizon) || 3));
+    if (!Object.hasOwn(FORECAST_METHODS, requestedMethod)) requestedMethod = "auto";
+    const observed = [];
+    for (let month = 1; month <= cut; month++) {
+      const result = computeKpiAt(indicator, month, cell);
+      // No se arrastra el último reporte para simular observaciones mensuales.
+      if (result.mesUltimo === month && Number.isFinite(result.valor)) observed.push({ month, value: result.valor });
+    }
+    const history = [];
+    for (let index = observed.length - 1; index >= 0; index--) {
+      if (history.length && observed[index].month !== history[0].month - 1) break;
+      history.unshift(observed[index]);
+    }
+    const last = observed[observed.length - 1] || null;
+    const referenceMonth = cut + horizon <= 12 ? 12 : 24;
+    const result = {
+      indicator, cut, cell, horizon, requestedMethod, observed, history, last,
+      eligible: false, reason: "", method: null, scores: null, validation: [], future: [],
+      holdoutError: null, referenceMonth,
+      reference: referenceMonth === 12 ? indicator.meta_mes12 : indicator.meta_mes24,
+      scope: indicator.nivel === "Operación" ? "Operación" : cell === "TODAS" ? "12 células" : cell,
+    };
+    if (indicator.unidad === "sí/no") result.reason = "Indicador binario: no se extrapola.";
+    else if (!last) result.reason = "Sin reportes disponibles al corte.";
+    else if (observed.length > 1 && history.length === 1) result.reason = `Serie sin continuidad mensual (${observed.length} reportes disponibles).`;
+    else if (last.month !== cut) result.reason = `Falta reporte al corte; el último es M${last.month}.`;
+    else if (history.length < horizon + 6) result.reason = `Requiere ${horizon + 6} reportes mensuales consecutivos; hay ${history.length}.`;
+    if (result.reason) return result;
+
+    const validation = forecastBacktest(history, horizon, indicator);
+    const selection = validation.slice(0, 3);
+    const scores = Object.fromEntries(["naive", "linear"].map((method) => [method, selection.reduce((sum, row) => sum + Math.abs(row.actual - row[method]), 0) / selection.length]));
+    // Empates favorecen al método de referencia, sin añadir complejidad.
+    const method = requestedMethod === "auto" ? scores.linear < scores.naive - 1e-9 ? "linear" : "naive" : requestedMethod;
+    result.eligible = true;
+    result.method = method;
+    result.scores = scores;
+    result.validation = validation;
+    result.holdoutError = Math.abs(validation[3].actual - validation[3][method]);
+    result.future = Array.from({ length: horizon }, (_, index) => {
+      const step = index + 1;
+      const month = cut + step;
+      const value = predictFromHistory(history, month, method, indicator);
+      const stepValidation = step === horizon ? validation : forecastBacktest(history, step, indicator);
+      const maxError = Math.max(...stepValidation.map((row) => Math.abs(row.actual - row[method])));
+      return {
+        month, value, maxError,
+        lower: boundForecast(value - maxError, indicator, last.value),
+        upper: boundForecast(value + maxError, indicator, last.value),
+      };
+    });
+    return result;
+  }
+
+  function forecastMonth(month) {
+    return `M${month} · ${fechaByMes.get(month)?.etiqueta || ""}`;
+  }
+
+  function formatForecastError(value, indicator) {
+    if (value == null) return "—";
+    return `${fmtNum(value, 2)}${indicator.unidad === "%" ? " p.p." : indicator.unidad === "h" ? " h" : ""}`;
+  }
+
+  function renderPronosticos() {
+    const results = D.dim_indicador.map((indicator) => computeForecast(indicator, state.mes, state.celula, state.forecastHorizon, state.forecastMethod));
+    const selected = results.find((result) => result.indicator.id_indicador === state.forecastIndicator);
+    forecastSnapshot = { results, selected };
+    const indicator = selected.indicator;
+    const terminal = selected.future[selected.future.length - 1];
+    const targetLabel = forecastMonth(state.mes + state.forecastHorizon);
+    document.getElementById("forecast-stats").innerHTML = `
+      <div class="forecast-stat"><span>Último valor reportado · ${esc(indicator.id_indicador)}</span><strong>${esc(fmtValueWithUnit(selected.last?.value, indicator.unidad))}</strong><small>${esc(selected.scope)} · ${selected.last ? `Rep. M${selected.last.month}` : "Sin reporte"}</small></div>
+      <div class="forecast-stat projected"><span>Pronóstico · ${esc(targetLabel)}</span><strong>${esc(fmtValueWithUnit(terminal?.value, indicator.unidad))}</strong><small>${esc(selected.scope)} · ${selected.eligible ? "Estimación académica" : "Sin pronóstico disponible"}</small></div>
+      <div class="forecast-stat"><span>Error del corte reservado</span><strong>${esc(formatForecastError(selected.holdoutError, indicator))}</strong><small>${esc(selected.scope)} · ${selected.eligible ? `Prueba retrospectiva a ${state.forecastHorizon} mes(es), corte M${state.mes}` : "No evaluable con esta serie"}</small></div>
+      <div class="forecast-stat"><span>Método del pronóstico</span><strong>${selected.eligible ? esc(FORECAST_METHODS[selected.method]) : "Sin ajuste"}</strong><small>${esc(selected.scope)} · ${selected.eligible ? `Ajuste con ${Math.min(6, selected.history.length)} reportes; selección en 3 cortes y una prueba reservada` : esc(selected.reason)}</small></div>`;
+    document.getElementById("forecast-chart-title").textContent = `${indicator.id_indicador} · ${indicator.nombre}`;
+    document.getElementById("forecast-explanation").textContent = selected.eligible
+      ? `${state.forecastMethod === "auto" ? "Método elegido por menor MAE en los 3 cortes de selección." : "Método fijado por el usuario."} Referencia del catálogo: ${fmtValueWithUnit(selected.reference, indicator.unidad)} en M${selected.referenceMonth}; no es una meta mensual para ${targetLabel}. El rango sombreado es una referencia de error, sin probabilidad de cobertura. Un error cero en esta muestra no implica certeza.`
+      : `${selected.reason} Se muestra el histórico disponible. No se rellenan meses ni se genera una proyección sin evidencia suficiente.`;
+
+    const months = Array.from({ length: state.mes + (selected.eligible ? state.forecastHorizon : 0) }, (_, index) => index + 1);
+    const observedMap = new Map(selected.observed.map((point) => [point.month, point.value]));
+    const futureMap = new Map(selected.future.map((point) => [point.month, point]));
+    const tickMonths = new Set(window.innerWidth < 600
+      ? [1, Math.ceil(state.mes / 2), state.mes, months.length]
+      : [1, ...months.filter((month) => month % 3 === 0), state.mes, months.length]);
+    const anchorOr = (month, key) => month === state.mes && selected.eligible ? selected.last.value : futureMap.get(month)?.[key] ?? null;
+    destroyChart("chart-forecast");
+    const canvas = document.getElementById("chart-forecast");
+    canvas.dataset.indicator = indicator.id_indicador;
+    charts["chart-forecast"] = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: months.map(forecastMonth),
+        datasets: [
+          { label: "Reportado", data: months.map((month) => observedMap.get(month) ?? null), borderColor: COLORS.neutral, pointRadius: 3, borderWidth: 2, spanGaps: false },
+          { label: "Pronóstico académico", data: months.map((month) => anchorOr(month, "value")), borderColor: COLORS.brand, borderDash: [6, 4], pointRadius: 4, borderWidth: 2 },
+          { label: "Límite inferior de referencia", data: months.map((month) => anchorOr(month, "lower")), borderWidth: 0, pointRadius: 0, backgroundColor: "transparent" },
+          { label: "Rango de referencia", data: months.map((month) => anchorOr(month, "upper")), borderWidth: 0, pointRadius: 0, backgroundColor: "rgba(139, 201, 189, 0.12)", fill: "-1" },
+          { label: `Referencia M${selected.referenceMonth} (sin meta mensual)`, data: months.map((month) => selected.eligible && month >= state.mes ? selected.reference : null), borderColor: COLORS.warn, borderDash: [2, 4], pointRadius: 0, borderWidth: 1 },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 12, filter: (item, data) => item.datasetIndex !== 2 && data.datasets[item.datasetIndex].data.some((value) => value !== null) } },
+          tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${fmtValueWithUnit(context.parsed.y, indicator.unidad)}` } },
+        },
+        scales: { x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback(value) { const month = Number(value) + 1; return tickMonths.has(month) ? `M${month}` : null; } } }, y: { display: selected.observed.length > 0 && indicator.unidad !== "sí/no", ticks: { callback: (value) => fmtValueWithUnit(value, indicator.unidad) } } },
+      },
+    });
+
+    document.getElementById("forecast-count").textContent = `${results.filter((result) => result.eligible).length} de ${results.length} con pronóstico`;
+    document.getElementById("forecast-target-heading").textContent = `Pronóstico M${state.mes + state.forecastHorizon}`;
+    const table = document.querySelector("#tbl-forecasts tbody");
+    table.innerHTML = results.map((result) => {
+      const lastForecast = result.future[result.future.length - 1];
+      return `<tr class="clickable" tabindex="0" data-forecast="${esc(result.indicator.id_indicador)}" data-selected="${result === selected}" aria-label="Ver pronóstico: ${esc(result.indicator.id_indicador)} · ${esc(result.indicator.nombre)}">
+        <td><span class="code-cell">${esc(result.indicator.id_indicador)}</span><br>${esc(result.indicator.nombre)}</td>
+        <td>${esc(result.scope)}<small>${result.last ? `Rep. M${result.last.month}` : "Sin reporte"}</small></td>
+        <td class="num">${result.observed.length}<small>${result.history.length} consecutivos</small></td>
+        <td class="num">${esc(fmtValueWithUnit(result.last?.value, result.indicator.unidad))}</td>
+        <td class="num">${esc(fmtValueWithUnit(lastForecast?.value, result.indicator.unidad))}</td>
+        <td>${lastForecast ? `${esc(fmtValueWithUnit(lastForecast.lower, result.indicator.unidad))} a ${esc(fmtValueWithUnit(lastForecast.upper, result.indicator.unidad))}` : "—"}</td>
+        <td>${result.eligible ? `<span class="badge badge-brand">${esc(FORECAST_METHODS[result.method])}</span>` : `<span class="badge badge-neutral">Sin pronóstico</span><small>${esc(result.reason)}</small>`}</td>
+        <td class="num">${esc(formatForecastError(result.holdoutError, result.indicator))}</td>
+        <td>${esc(fmtValueWithUnit(result.reference, result.indicator.unidad))}<small>Referencia M${result.referenceMonth}</small></td>
+      </tr>`;
+    }).join("");
+    table.querySelectorAll("tr").forEach((row) => row.addEventListener("click", () => {
+      state.forecastIndicator = row.dataset.forecast;
+      document.getElementById("filter-forecast-indicator").value = state.forecastIndicator;
+      renderPronosticos();
+      refreshCardScopes();
+      renderActiveChips();
+      document.querySelector(`#tbl-forecasts [data-forecast="${CSS.escape(state.forecastIndicator)}"]`).focus({ preventScroll: true });
+    }));
+
+    document.getElementById("forecast-validation-summary").textContent = selected.eligible
+      ? `MAE de selección: último valor ${formatForecastError(selected.scores.naive, indicator)}; tendencia lineal ${formatForecastError(selected.scores.linear, indicator)}. Error de la prueba reservada: elegido ${formatForecastError(selected.holdoutError, indicator)}; último valor ${formatForecastError(Math.abs(selected.validation[3].actual - selected.validation[3].naive), indicator)}. El MAE de selección no es una evaluación independiente del método elegido.`
+      : selected.reason;
+    document.querySelector("#tbl-forecast-validation tbody").innerHTML = selected.validation.map((row) => `<tr>
+      <td class="code-cell">${esc(forecastMonth(row.month))}</td><td>${esc(forecastMonth(row.origin))}<br><span class="badge-muted">${row.trainMonths.length} reportes</span></td>
+      <td class="num">${esc(fmtValueWithUnit(row.actual, indicator.unidad))}</td><td class="num">${esc(fmtValueWithUnit(row.naive, indicator.unidad))}</td><td class="num">${esc(fmtValueWithUnit(row.linear, indicator.unidad))}</td>
+      <td class="num">${esc(formatForecastError(Math.abs(row.actual - row[selected.method]), indicator))}</td><td><span class="badge ${row.role === "Prueba reservada" ? "badge-brand" : "badge-neutral"}">${row.role}</span></td>
+    </tr>`).join("");
+  }
+
+  function snapshotForecastExport(id, title, scope) {
+    if (!forecastSnapshot) return null;
+    const { results, selected } = forecastSnapshot;
+    let columns;
+    let rows;
+    if (id === "tbl-forecasts") {
+      columns = ["id_indicador", "indicador", "alcance_indicador", "reportes_disponibles", "reportes_consecutivos", "mes_ultimo_reporte", "ultimo_valor", "mes_pronosticado", "valor_pronosticado", "rango_inferior_ref", "rango_superior_ref", "unidad", "metodo", "mae_seleccion_ultimo_valor", "mae_seleccion_lineal", "error_prueba_reservada", "unidad_error", "referencia_catalogo", "mes_referencia", "disponibilidad"];
+      rows = results.map((result) => {
+        const future = result.future[result.future.length - 1];
+        return [result.indicator.id_indicador, result.indicator.nombre, result.scope, result.observed.length, result.history.length, result.last?.month ?? null, result.last?.value ?? null, result.cut + result.horizon, future?.value ?? null, future?.lower ?? null, future?.upper ?? null, result.indicator.unidad, result.method ? FORECAST_METHODS[result.method] : "Sin ajuste", result.scores?.naive ?? null, result.scores?.linear ?? null, result.holdoutError, result.indicator.unidad === "%" ? "p.p." : result.indicator.unidad, result.reference, result.referenceMonth, result.eligible ? "Pronóstico académico" : result.reason];
+      });
+    } else if (id === "tbl-forecast-validation") {
+      columns = ["id_indicador", "mes_pronosticado", "entrenamiento_hasta", "meses_utilizados", "reportado", "pronostico_ultimo_valor", "pronostico_lineal", "metodo_elegido", "error_absoluto_elegido", "unidad", "uso_del_corte"];
+      rows = selected.validation.map((row) => [selected.indicator.id_indicador, row.month, row.origin, row.trainMonths.join(", "), row.actual, row.naive, row.linear, FORECAST_METHODS[selected.method], Math.abs(row.actual - row[selected.method]), selected.indicator.unidad, row.role]);
+    } else {
+      columns = ["id_indicador", "mes", "periodo", "tipo_dato", "valor_reportado", "valor_pronosticado", "rango_inferior_ref", "rango_superior_ref", "unidad", "metodo"];
+      const observed = new Map(selected.observed.map((point) => [point.month, point.value]));
+      const future = new Map(selected.future.map((point) => [point.month, point]));
+      rows = Array.from({ length: selected.cut + (selected.eligible ? selected.horizon : 0) }, (_, index) => {
+        const month = index + 1;
+        const value = future.get(month);
+        return [selected.indicator.id_indicador, month, fechaByMes.get(month)?.etiqueta || "", value ? "Pronóstico académico" : observed.has(month) ? "Reportado en serie académica" : "Sin reporte", observed.get(month) ?? null, value?.value ?? null, value?.lower ?? null, value?.upper ?? null, selected.indicator.unidad, selected.method ? FORECAST_METHODS[selected.method] : "Sin ajuste"];
+      });
+    }
+    const resource = exportResource(id, title, columns, rows, scope, id === "tbl-forecast-validation" ? "Evaluación retrospectiva académica" : "Histórico y pronóstico académico");
+    Object.assign(resource.metadata, {
+      naturaleza_datos: "Ejercicio académico; series operativas sintéticas (semilla 38500)",
+      horizonte_meses: state.forecastHorizon,
+      ventana_maxima_reportes: 6,
+      cortes_seleccion_metodo: 3,
+      cortes_prueba_reservada: 1,
+      rango_de_referencia: "Más/menos el mayor error absoluto retrospectivo; sin cobertura estadística garantizada",
+    });
+    if (id !== "tbl-forecasts") resource.metadata.disponibilidad_pronostico = selected.eligible ? "Pronóstico académico" : selected.reason;
+    return resource;
+  }
+
   function getFilteredKpiResults() {
     return D.dim_indicador
       .filter((ind) => state.dominio === "Todos" || ind.dominio === state.dominio)
@@ -767,6 +1006,20 @@
     document.getElementById("btn-reset-filters").addEventListener("click", resetAllFilters);
     document.getElementById("btn-ficha-metodologia").addEventListener("click", openMethodologyModal);
     document.getElementById("btn-go-simulador").addEventListener("click", () => switchTab("panel-decisiones"));
+
+    const forecastIndicator = document.getElementById("filter-forecast-indicator");
+    forecastIndicator.innerHTML = D.dim_indicador.map((indicator) => `<option value="${esc(indicator.id_indicador)}">${esc(indicator.id_indicador)} · ${esc(indicator.nombre)}</option>`).join("");
+    forecastIndicator.value = state.forecastIndicator;
+    [["filter-forecast-indicator", "forecastIndicator"], ["filter-forecast-horizon", "forecastHorizon"], ["filter-forecast-method", "forecastMethod"]].forEach(([id, key]) => {
+      document.getElementById(id).addEventListener("change", (event) => {
+        state[key] = key === "forecastHorizon" ? Number(event.target.value) : event.target.value;
+        if (state.tab === "panel-pronosticos") {
+          renderPronosticos();
+          refreshCardScopes();
+        }
+        renderActiveChips();
+      });
+    });
 
     // Cajón móvil con devolución de foco y cierre por teclado.
     const sidebar = document.getElementById("app-sidebar");
@@ -1003,6 +1256,9 @@
     state.damaSearch = "";
     state.iaFilter = "Todos";
     state.decFoco = "Todos";
+    state.forecastIndicator = "KPI-05";
+    state.forecastHorizon = 3;
+    state.forecastMethod = "auto";
 
     document.getElementById("filter-mes").value = "12";
     document.getElementById("filter-mes-range").value = "12";
@@ -1010,6 +1266,9 @@
     document.getElementById("filter-dama-area").value = "Todas";
     document.getElementById("search-dama").value = "";
     document.getElementById("filter-dec-foco").value = "Todos";
+    document.getElementById("filter-forecast-indicator").value = state.forecastIndicator;
+    document.getElementById("filter-forecast-horizon").value = String(state.forecastHorizon);
+    document.getElementById("filter-forecast-method").value = state.forecastMethod;
     syncPressed("#filter-dominio button", "domain", "Todos");
     syncPressed("#filter-estado-kpi button", "state", "Todos");
     syncPressed("#filter-proyecto-estado button", "pstate", "Todos");
@@ -1040,6 +1299,11 @@
     if (datos && state.damaSearch) chips.push({ label: `Búsqueda: ${state.damaSearch}`, clear: () => { state.damaSearch = ""; document.getElementById("search-dama").value = ""; renderDatosTables(); renderActiveChips(); } });
     if (state.tab === "panel-ia" && state.iaFilter !== "Todos") chips.push({ label: `IA: ${state.iaFilter}`, clear: () => { state.iaFilter = "Todos"; syncPressed("#filter-ia-riesgo button", "iarisk", "Todos"); renderIaTable(); renderActiveChips(); } });
     if (state.tab === "panel-decisiones" && state.decFoco !== "Todos") chips.push({ label: `Foco: ${state.decFoco}`, clear: () => { state.decFoco = "Todos"; document.getElementById("filter-dec-foco").value = "Todos"; renderDecisionesTable(); renderActiveChips(); } });
+    if (state.tab === "panel-pronosticos") {
+      [["forecastIndicator", "KPI-05", "filter-forecast-indicator", "Indicador"], ["forecastHorizon", 3, "filter-forecast-horizon", "Horizonte"], ["forecastMethod", "auto", "filter-forecast-method", "Método"]].forEach(([key, initial, id, label]) => {
+        if (state[key] !== initial) chips.push({ label: `${label}: ${key === "forecastMethod" ? FORECAST_METHODS[state[key]] : state[key]}`, clear: () => { state[key] = initial; document.getElementById(id).value = String(initial); renderAll(); } });
+      });
+    }
 
     const container = document.getElementById("active-chips");
     container.innerHTML = "";
@@ -1069,7 +1333,7 @@
     document.getElementById("view-title").textContent = VIEW_META[state.tab].title;
     document.getElementById("celula-scope-note").textContent = state.celula === "TODAS"
       ? "Mostrando promedio/suma de las 12 células."
-      : `Filtrando KPIs de célula, vulnerabilidades, sistemas de IA y bitácora para ${state.celula}.`;
+      : `Filtrando KPIs de célula, vulnerabilidades, sistemas de IA, bitácora y pronósticos de célula para ${state.celula}.`;
     renderActiveChips();
   }
 
@@ -1084,6 +1348,7 @@
     else if (state.tab === "panel-datos") renderDatos();
     else if (state.tab === "panel-ia") renderIa();
     else if (state.tab === "panel-decisiones") renderDecisiones();
+    else if (state.tab === "panel-pronosticos") renderPronosticos();
     refreshCardScopes();
   }
 

@@ -8,9 +8,9 @@ Aplicación web interactiva sin servidor (HTML5, CSS3 moderno, JavaScript y Char
 
 | Archivo | Qué es |
 |---|---|
-| [dashboard-cio-integral/index.html](dashboard-cio-integral/index.html) | Punto de entrada de la aplicación web (5 vistas, barra lateral de filtros contextuales, modales nativos `<dialog>`). |
+| [dashboard-cio-integral/index.html](dashboard-cio-integral/index.html) | Punto de entrada de la aplicación web (6 vistas, barra lateral de filtros contextuales, modales nativos `<dialog>`). |
 | [dashboard-cio-integral/styles.css](dashboard-cio-integral/styles.css) | Hoja de estilos en tema oscuro ejecutivo (CSS Grid con barra lateral fija y cajón móvil, `@container`, tablas con encabezados fijos). |
-| [dashboard-cio-integral/app.js](dashboard-cio-integral/app.js) | Motor de cálculo (replica exactamente `medidas.dax`), gráficos interactivos con filtrado cruzado, simulador de escenarios y bitácora exportable a CSV. |
+| [dashboard-cio-integral/app.js](dashboard-cio-integral/app.js) | Motor de cálculo (replica exactamente `medidas.dax`), gráficos, simulador, pronósticos académicos y centro de exportaciones CSV/ZIP. |
 | [dashboard-cio-integral/data.js](dashboard-cio-integral/data.js) | Paquete de datos unificado extraído de los libros y diagnósticos del repositorio. |
 | `scripts/generar_datos_dashboard_integral.py` | Script reproducible que extrae y valida los datos contra `control_corte_mes12.csv`. |
 | `.github/workflows/pages.yml` | Flujo de publicación automática en GitHub Pages. |
@@ -23,6 +23,40 @@ Aplicación web interactiva sin servidor (HTML5, CSS3 moderno, JavaScript y Char
 4. **Vista 3 — Gobierno de Datos (DAMA-DMBOK2 + Ley 1581):** evolución mensual de 79 solicitudes de titulares (`DAT-01`), evolución trimestral de activos clasificados y transferencias internacionales (`DAT-02`, `DAT-03`), radar de madurez de las 11 áreas (`0,83` → `2,63`, brecha `1,80`), y brechas por área con clic para filtrar los 44 reactivos auditados y las 18 iniciativas en 3 olas.
 5. **Vista 4 — Gobierno de IA (ISO/IEC 42001 + NIST AI RMF):** embudo de los 50 sistemas de IA (identificados → registrados `KPI-08` → supervisión humana `IA-02` → evaluación de riesgo `IA-01`), exposición por riesgo y datos personales, e inconsistencias detectadas (`KPI-03` frente a fase 3).
 6. **Vista 5 — Simulador de Decisiones y Bitácora:** simulador interactivo "¿Qué pasa si...?" con cuatro palancas respaldadas por los análisis de sensibilidad del repositorio (vigencia ISO/IEC 27001 `PUB-002`, adelantar `P2.8` a fase 1, plan de choque MTTR/rotación y ejecución por olas DMMA) + registro de nuevas decisiones del Comité con exportación a CSV.
+7. **Vista 6 — Pronósticos:** proyección de los indicadores con continuidad mensual para los próximos 1, 2 o 3 meses. Compara una tendencia lineal con el último valor conocido; muestra errores retrospectivos, una prueba reservada y el motivo por el que otras series no se proyectan. Los controles globales de Mes y Célula delimitan la información utilizada. Indicador, Horizonte y Método son filtros propios de esta vista.
+
+## Alcance de la función predictiva
+
+Las cinco vistas originales describen el estado del ejercicio y permiten simular decisiones mediante supuestos. La sexta añade **pronósticos estadísticos académicos** ajustados a las series disponibles. Los pronósticos son estimaciones, no reportes futuros ni efectos causales del portafolio.
+
+La nota de datos de `data.js` declara que las series operativas son **sintéticas y reproducibles (semilla 38500)**. Por ello, la evaluación implementada demuestra el funcionamiento del método en el ejercicio; no acredita su desempeño sobre la operación real de Perficient. El horizonte de datos corresponde al PETI académico y no a la fecha actual del navegador.
+
+| Elemento | Regla aplicada |
+|---|---|
+| Datos de entrada | Se reutiliza `computeKpiAt` para obtener cada mes con reporte efectivo hasta el corte. Se conservan agregación y ponderación existentes. No se rellenan meses sin reporte. |
+| Condición de uso | Para un horizonte de `h` meses se requieren al menos `h + 6` reportes mensuales consecutivos y reporte en el corte. Se excluyen indicadores binarios y series sin continuidad suficiente. Se comprueba la periodicidad observada; la frecuencia declarada del catálogo puede ser distinta, como en KPI-01. |
+| Métodos | Último valor conocido o regresión lineal por mínimos cuadrados, con un máximo de 6 observaciones por ajuste. La tendencia usa el mes como variable temporal. |
+| Selección automática | Se calculan pronósticos retrospectivos al mismo horizonte elegido para 3 meses de evaluación. Cada ajuste utiliza exclusivamente datos anteriores a su objetivo. Se escoge el menor error absoluto medio (MAE); en empate se conserva el último valor. También puede fijarse un método manualmente. |
+| Prueba reservada | Un cuarto mes, el más reciente del corte, no interviene en la selección. Se muestra el error absoluto del elegido y del último valor sobre ese mes. Después se reajusta el método con los reportes disponibles para producir el pronóstico futuro. Una sola prueba reservada no demuestra generalización. |
+| Rango de referencia | Para cada paso se muestra el pronóstico ± el mayor error absoluto de los 4 cortes retrospectivos a ese paso. Es una referencia empírica de error; no tiene una cobertura probabilística garantizada. Un error nulo en una serie corta no significa certeza. |
+| Límites de dominio | Coberturas entre 0 y 100 %, horas y cantidades no negativas y ejecución acumulada KPI-01 sin disminuciones. Los mismos límites se aplican durante evaluación y pronóstico. No se recorta la variación de costos como si fuera una cobertura. |
+| Metas | Se conservan las referencias existentes de M12 y M24. No se interpolan metas mensuales ni se califica incumplimiento de una meta intermedia inexistente. |
+| Separación del simulador | Las palancas del simulador no afectan el modelo estadístico ni sus datos de entrada. Los diagnósticos base tampoco se extrapolan. |
+| Exportación | Gráfico, tabla de disponibilidad y evaluación retrospectiva se descargan en CSV individual o juntos en ZIP. Se incluyen horizonte, método, tipo de dato y límites del ejercicio; los valores sin pronóstico se dejan vacíos con su motivo. |
+
+Referencias metodológicas: [Hyndman y Athanasopoulos, *Forecasting: Principles and Practice*, métodos de referencia y evaluación temporal](https://otexts.com/fpp3/toolbox.html); [NIST, regresión por mínimos cuadrados y límites de extrapolación](https://www.itl.nist.gov/div898/handbook/pmd/section1/pmd141.htm).
+
+La comprobación reproducible del modelo y del control de los 18 indicadores se ejecuta sin dependencias adicionales:
+
+```bash
+node scripts/verificar_pronosticos_dashboard.cjs
+```
+
+## Control de cambios
+
+| Fecha | Cambio | Integridad |
+|---|---|---|
+| 2026-12-01 | Se añade la vista de pronósticos, evaluación temporal, límites de uso y exportación de resultados. | Se mantienen `data.js`, el generador de datos y las fórmulas originales de los indicadores. |
 
 ## Cómo regenerar y publicar el enlace
 
@@ -33,7 +67,7 @@ python -m http.server 8765 --directory docs/entregas-2026-11-30/dashboard-cio-in
 
 Para activar el enlace público en GitHub Pages:
 
-1. En el repositorio en GitHub (`petibendecidos/PetiBenditos` o `Luxury213/PetiBenditos`), ir a **Settings → Pages**.
+1. En el repositorio en GitHub (`petibendecidos/PetiBenditos`), ir a **Settings → Pages**.
 2. En **Build and deployment → Source**, seleccionar **GitHub Actions**.
 3. Ejecutar o esperar el workflow **Publicar Tablero CIO/CTO en GitHub Pages**. El enlace público quedará activo en:
-   - `https://petibendecidos.github.io/PetiBenditos/` (o `https://luxury213.github.io/PetiBenditos/`).
+   - `https://petibendecidos.github.io/PetiBenditos/`.
