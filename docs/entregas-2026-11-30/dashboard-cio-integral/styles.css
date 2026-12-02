@@ -1106,6 +1106,28 @@ input[type="range"]::-moz-range-thumb { inline-size: 9px; block-size: 9px; borde
 .sidebar-backdrop { position: fixed; inset: 0; z-index: 35; border: 0; background: rgb(0 0 0 / 0.65); }
 
 /* Pronósticos: valores reportados, estimaciones y evaluación separados. */
+.strategic-outlook { border-block-start: 2px solid var(--brand-bd); }
+.strategic-outlook .card-header { padding-block-end: 0.45rem; }
+.outlook-content { min-inline-size: 0; }
+.outlook-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0.8rem 1.1rem; }
+.outlook-grid:has(> .outlook-item:only-child) { grid-template-columns: 1fr; }
+.outlook-item { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 0.65rem; min-inline-size: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; font-variant-numeric: tabular-nums; }
+.outlook-item:hover { background: var(--brand-soft); border-color: var(--brand-bd); }
+.outlook-name { color: var(--ink-soft); font-size: 0.73rem; line-height: 1.5; font-weight: 500; }
+.outlook-name b { color: var(--brand); font-weight: 600; }
+.outlook-item small { color: var(--ink-muted); font-size: 0.66rem; line-height: 1.6; }
+.outlook-current { color: var(--ink-soft); font-size: 0.74rem; }
+.outlook-projected { color: var(--brand); font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.outlook-period { font-size: 0.63rem; color: var(--ink-muted); }
+.outlook-item .outlook-link { color: var(--brand); margin-block-start: auto; padding-block-start: 0.2rem; }
+.outlook-unavailable { margin-block-start: 0.7rem; padding-block-start: 0.65rem; border-block-start: 1px solid var(--border); }
+.outlook-unavailable summary { cursor: pointer; color: var(--ink-soft); font-size: 0.72rem; }
+.outlook-missing-list { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 0.5rem 1rem; }
+.outlook-missing-list li { color: var(--ink-muted); font-size: 0.7rem; line-height: 1.6; }
+.outlook-missing-list b { color: var(--ink-soft); font-weight: 500; }
+.outlook-note, .outlook-empty { margin: 0.65rem 0 0; font-size: 0.69rem; color: var(--ink-muted); line-height: 1.6; }
+.outlook-empty { margin-block-start: 0; color: var(--ink-soft); }
+@media (max-width: 600px) { .outlook-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; } .outlook-projected { font-size: 1.2rem; } .outlook-item { padding: 0.5rem 0.25rem; } }
 .forecast-notice { border-inline-start: 2px solid var(--brand); padding: 0.65rem 1rem; background: var(--brand-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .forecast-notice strong { color: var(--brand); font-size: 0.8rem; font-weight: 600; }
 .forecast-notice p { margin: 0.3rem 0 0; color: var(--ink-soft); font-size: 0.75rem; line-height: 1.65; }

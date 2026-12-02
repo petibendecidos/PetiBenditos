@@ -31,6 +31,10 @@ Las cinco vistas originales describen el estado del ejercicio y permiten simular
 
 La nota de datos de `data.js` declara que las series operativas son **sintéticas y reproducibles (semilla 38500)**. Por ello, la evaluación implementada demuestra el funcionamiento del método en el ejercicio; no acredita su desempeño sobre la operación real de Perficient. El horizonte de datos corresponde al PETI académico y no a la fecha actual del navegador.
 
+Las vistas **Resumen, TI, Datos, IA y Decisiones** también presentan un bloque **«Qué podría pasar»** junto a su resumen. Compara el valor reportado con la proyección, muestra el cambio, el rango de referencia y el error reservado, y permite abrir el detalle del mismo indicador con idéntico horizonte y método automático. El control **Horizonte de perspectiva** de la barra lateral afecta solo a las proyecciones de esa vista y conserva su selección al navegar.
+
+El Resumen aplica sus filtros de Dominio, Estado y Tarea ISO a esta perspectiva. TI, Datos e IA usan los indicadores de su dominio; los filtros de tablas PETI, COBIT, DAMA o inventario no modifican las series de los indicadores. Decisiones reúne los dominios y mantiene el pronóstico independiente de las palancas del simulador. Las series sin datos suficientes se identifican con su motivo, sin presentar ceros como pronósticos. Cada bloque se exporta a CSV o como parte del ZIP de la vista.
+
 | Elemento | Regla aplicada |
 |---|---|
 | Datos de entrada | Se reutiliza `computeKpiAt` para obtener cada mes con reporte efectivo hasta el corte. Se conservan agregación y ponderación existentes. No se rellenan meses sin reporte. |
@@ -57,6 +61,7 @@ node scripts/verificar_pronosticos_dashboard.cjs
 | Fecha | Cambio | Integridad |
 |---|---|---|
 | 2026-12-01 | Se añade la vista de pronósticos, evaluación temporal, límites de uso y exportación de resultados. | Se mantienen `data.js`, el generador de datos y las fórmulas originales de los indicadores. |
+| 2026-12-01 | Se integra «Qué podría pasar» en los resúmenes de las cinco vistas estratégicas, con horizonte por vista y acceso al pronóstico correspondiente. | Se reutiliza el mismo modelo estadístico, sin alterar datos, indicadores ni supuestos del simulador. |
 
 ## Cómo regenerar y publicar el enlace
 

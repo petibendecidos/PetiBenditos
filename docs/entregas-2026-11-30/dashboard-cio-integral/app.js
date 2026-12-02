@@ -128,6 +128,7 @@
     forecastIndicator: "KPI-05",
     forecastHorizon: 3,
     forecastMethod: "auto",
+    outlookHorizons: Object.fromEntries(Object.keys(VIEW_META).filter((panel) => panel !== "panel-pronosticos").map((panel) => [panel, 3])),
     customDecisions: loadCustomDecisions(),
   };
 
@@ -137,6 +138,7 @@
   let exportSelection = [];
   let exportToastTimer;
   let forecastSnapshot = null;
+  const outlookSnapshots = new Map();
 
   const fechaByMes = new Map(D.dim_fecha.map((f) => [f.mes, f]));
   const tareaById = new Map(D.dim_tarea.map((t) => [t.id_tarea, t]));
@@ -240,7 +242,7 @@
       "tbl-forecast-validation": `${indById.get(state.forecastIndicator)?.nivel === "Operación" ? "Operación" : cell} · Evaluación retrospectiva a ${state.forecastHorizon} mes(es) · Hasta ${cut}`,
     };
     document.querySelectorAll(".tab-panel .card").forEach((card) => {
-      const content = card.querySelector("canvas, table, .alerts-list, form");
+      const content = card.querySelector("canvas, table, .alerts-list, form, .outlook-content");
       const header = card.querySelector(".card-header");
       if (!content || !header) return;
       let scope = card.querySelector(".card-scope");
@@ -249,7 +251,7 @@
         scope.className = "card-scope";
         header.after(scope);
       }
-      scope.textContent = scopeMap[content.id] || `Operación · Corte ${cut}`;
+      scope.textContent = content.matches(".outlook-content") ? strategicOutlookScope(card.dataset.strategicPanel) : scopeMap[content.id] || `Operación · Corte ${cut}`;
       scope.dataset.fixed = String(scope.textContent.includes("fija") || content.id === "tbl-riesgos");
       if (content.tagName === "CANVAS") {
         content.setAttribute("role", "img");
@@ -345,6 +347,11 @@
   }
 
   function applicableExportFilters(id) {
+    if (id.startsWith("outlook-")) {
+      const panel = `panel-${id.slice("outlook-".length)}`;
+      const domain = STRATEGIC_OUTLOOK_DOMAINS[panel];
+      return `Horizonte: ${state.outlookHorizons[panel]} mes(es); Método: Automático; ${panel === "panel-resumen" ? applicableExportFilters("tbl-resumen-kpis") : domain ? `Dominio: ${domain}` : "Todos los dominios"}`;
+    }
     if (["chart-forecast", "tbl-forecasts", "tbl-forecast-validation"].includes(id)) {
       return `Horizonte: ${state.forecastHorizon} mes(es); Método solicitado: ${FORECAST_METHODS[state.forecastMethod]}${id === "tbl-forecasts" ? "; Todos los indicadores" : `; Indicador: ${state.forecastIndicator}`}`;
     }
@@ -404,6 +411,7 @@
     const title = card?.querySelector("h3")?.textContent || "Indicadores destacados";
     const scope = card?.querySelector(".card-scope")?.textContent || "Operación y células · Alcance por registro";
     const kind = id === "sim-metrics" || id === "chart-simulador" ? "Escenario propuesto" : ["chart-marcos", "chart-cobit-dominios", "tbl-cobit", "tbl-riesgos", "chart-dama-radar", "chart-dama-brechas", "tbl-dama-ruta", "tbl-dama-reactivos"].includes(id) ? "Base fija" : id.endsWith("-cards") || id.includes("alertas") || id === "ia-hallazgos" ? "Alcance por registro" : "Reporte al corte";
+    if (element.matches(".outlook-content")) return snapshotStrategicOutlookExport(id, scope);
     if (["chart-forecast", "tbl-forecasts", "tbl-forecast-validation"].includes(id)) return snapshotForecastExport(id, title, scope);
     if (id === "chart-kpi-cumplimiento" || id === "tbl-resumen-kpis") {
       let results = getFilteredKpiResults().filter((r) => state.estadoKpi === "Todos" || r.estado === state.estadoKpi);
@@ -448,7 +456,7 @@
     const panel = document.getElementById(state.tab);
     const ids = [...panel.querySelectorAll(".kpi-strip, .sim-metrics")].map((element) => element.id);
     panel.querySelectorAll(".card").forEach((card) => {
-      const element = card.querySelector("canvas, table, .alerts-list");
+      const element = card.querySelector("canvas, table, .alerts-list, .outlook-content");
       if (element) ids.push(element.id);
     });
     return ids.map(snapshotExport).filter(Boolean);
@@ -583,7 +591,7 @@
 
   function installExportActions() {
     document.querySelectorAll(".tab-panel .card").forEach((card) => {
-      const element = card.querySelector("canvas, table, .alerts-list");
+      const element = card.querySelector("canvas, table, .alerts-list, .outlook-content");
       const header = card.querySelector(".card-header");
       if (!element || !header) return;
       let actions = header.querySelector(".card-actions");
@@ -819,6 +827,91 @@
     return `${fmtNum(value, 2)}${indicator.unidad === "%" ? " p.p." : indicator.unidad === "h" ? " h" : ""}`;
   }
 
+  const STRATEGIC_OUTLOOK_DOMAINS = {
+    "panel-resumen": null, "panel-ti": "TI", "panel-datos": "Datos", "panel-ia": "IA", "panel-decisiones": null,
+  };
+
+  function strategicOutlookScope(panel) {
+    const cell = state.celula === "TODAS" ? "12 células" : state.celula;
+    const results = outlookSnapshots.get(panel) || [];
+    const operation = results.some((result) => result.indicator.nivel === "Operación");
+    const byCell = results.some((result) => result.indicator.nivel !== "Operación");
+    const scope = operation && byCell ? `Operación + ${cell}` : byCell ? cell : "Operación";
+    return `${scope} · Corte M${state.mes} · Proyecciones a ${state.outlookHorizons[panel]} mes(es)`;
+  }
+
+  function strategicOutlookIndicators(panel) {
+    if (panel === "panel-resumen") return getFilteredKpiResults().filter((result) => state.estadoKpi === "Todos" || result.estado === state.estadoKpi).map((result) => result.ind);
+    const domain = STRATEGIC_OUTLOOK_DOMAINS[panel];
+    return D.dim_indicador.filter((indicator) => !domain || indicator.dominio === domain);
+  }
+
+  function openForecastFromOutlook(indicator, horizon) {
+    state.forecastIndicator = indicator;
+    state.forecastHorizon = horizon;
+    state.forecastMethod = "auto";
+    document.getElementById("filter-forecast-indicator").value = indicator;
+    document.getElementById("filter-forecast-horizon").value = String(horizon);
+    document.getElementById("filter-forecast-method").value = "auto";
+    switchTab("panel-pronosticos");
+    const main = document.getElementById("main-content");
+    main.tabIndex = -1;
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  function renderStrategicOutlook(panel) {
+    const card = document.querySelector(`[data-strategic-panel="${panel}"]`);
+    if (!card) return;
+    const horizon = state.outlookHorizons[panel];
+    const results = strategicOutlookIndicators(panel).map((indicator) => computeForecast(indicator, state.mes, state.celula, horizon, "auto"));
+    outlookSnapshots.set(panel, results);
+    const available = results.filter((result) => result.eligible);
+    const missing = results.filter((result) => !result.eligible);
+    const targetMonth = state.mes + horizon;
+    card.querySelector(".outlook-caption").textContent = `Pronóstico al ${forecastMonth(targetMonth)} · Método automático · ${available.length} de ${results.length} indicadores con serie suficiente`;
+    card.querySelector(".outlook-content").innerHTML = `
+      ${available.length ? `<div class="outlook-grid">${available.map((result) => {
+        const forecast = result.future[result.future.length - 1];
+        const change = forecast.value - result.last.value;
+        return `<button type="button" class="outlook-item" data-outlook-indicator="${esc(result.indicator.id_indicador)}" aria-label="${esc(result.indicator.nombre)}; reportado ${esc(fmtValueWithUnit(result.last.value, result.indicator.unidad))}; pronóstico ${esc(fmtValueWithUnit(forecast.value, result.indicator.unidad))} en M${targetMonth}; abrir tendencia y método">
+          <span class="outlook-name"><b>${esc(result.indicator.id_indicador)}</b> · ${esc(result.indicator.nombre)}</span>
+          <small>${esc(result.scope)} · Rep. M${result.last.month}</small>
+          <span class="outlook-current">Reportado: ${esc(fmtValueWithUnit(result.last.value, result.indicator.unidad))}</span>
+          <span class="outlook-projected">${esc(fmtValueWithUnit(forecast.value, result.indicator.unidad))}</span>
+          <span class="outlook-period">Pronóstico M${targetMonth}</span>
+          <small>${Math.abs(change) < 1e-9 ? "Sin cambio estimado" : `${change > 0 ? "+" : ""}${fmtNum(change, 1)}${result.indicator.unidad === "%" ? " p.p." : result.indicator.unidad === "h" ? " h" : ""} frente al reporte`}</small>
+          <small>Rango de referencia: ${esc(fmtValueWithUnit(forecast.lower, result.indicator.unidad))} a ${esc(fmtValueWithUnit(forecast.upper, result.indicator.unidad))}</small>
+          <small>Error reservado: ${esc(formatForecastError(result.holdoutError, result.indicator))}</small>
+          <small class="outlook-link">Ver tendencia y método →</small>
+        </button>`;
+      }).join("")}</div>` : `<p class="outlook-empty">No hay pronósticos disponibles a ${horizon} mes(es) para esta selección. ${results.length ? "Consulta los motivos por indicador o cambia el horizonte de perspectiva en la barra lateral." : "Revisa los filtros de la vista."}</p>`}
+      ${missing.length ? `<details class="outlook-unavailable"><summary>${missing.length} indicador(es) sin pronóstico · Ver motivos</summary><ul class="outlook-missing-list">${missing.map((result) => `<li><b>${esc(result.indicator.id_indicador)} · ${esc(result.scope)}</b><br>${esc(result.reason)}</li>`).join("")}</ul></details>` : ""}
+      <p class="outlook-note">Series académicas; datos operativos sintéticos. Los rangos no tienen cobertura estadística garantizada.${panel === "panel-decisiones" ? " Esta perspectiva es independiente de las palancas del simulador." : ""}</p>`;
+    card.querySelectorAll("[data-outlook-indicator]").forEach((button) => button.addEventListener("click", () => openForecastFromOutlook(button.dataset.outlookIndicator, horizon)));
+    const first = available[0] || results[0];
+    const openButton = card.querySelector(".outlook-open");
+    openButton.disabled = !first;
+    openButton.onclick = () => { if (first) openForecastFromOutlook(first.indicator.id_indicador, horizon); };
+  }
+
+  function snapshotStrategicOutlookExport(id, scope) {
+    const panel = `panel-${id.slice("outlook-".length)}`;
+    const results = outlookSnapshots.get(panel) || [];
+    const columns = ["id_indicador", "indicador", "alcance_indicador", "mes_ultimo_reporte", "valor_reportado", "mes_pronosticado", "valor_pronosticado", "cambio_vs_reporte", "rango_inferior_ref", "rango_superior_ref", "unidad", "unidad_cambio", "metodo_elegido", "error_prueba_reservada", "unidad_error", "disponibilidad"];
+    const rows = results.map((result) => {
+      const forecast = result.future[result.future.length - 1];
+      return [result.indicator.id_indicador, result.indicator.nombre, result.scope, result.last?.month ?? null, result.last?.value ?? null, result.cut + result.horizon, forecast?.value ?? null, forecast ? forecast.value - result.last.value : null, forecast?.lower ?? null, forecast?.upper ?? null, result.indicator.unidad, result.indicator.unidad === "%" ? "p.p." : result.indicator.unidad, result.method ? FORECAST_METHODS[result.method] : "Sin ajuste", result.holdoutError, result.indicator.unidad === "%" ? "p.p." : result.indicator.unidad, result.eligible ? "Pronóstico académico" : result.reason];
+    });
+    const resource = exportResource(id, `Qué podría pasar · ${VIEW_META[panel].title}`, columns, rows, scope, "Perspectiva estadística académica");
+    Object.assign(resource.metadata, {
+      horizonte_meses: state.outlookHorizons[panel],
+      naturaleza_datos: "Ejercicio académico; series operativas sintéticas (semilla 38500)",
+      rango_de_referencia: "Mayor error absoluto retrospectivo; sin cobertura estadística garantizada",
+    });
+    return resource;
+  }
+
   function renderPronosticos() {
     const results = D.dim_indicador.map((indicator) => computeForecast(indicator, state.mes, state.celula, state.forecastHorizon, state.forecastMethod));
     const selected = results.find((result) => result.indicator.id_indicador === state.forecastIndicator);
@@ -1019,6 +1112,20 @@
         }
         renderActiveChips();
       });
+    });
+
+    Object.keys(STRATEGIC_OUTLOOK_DOMAINS).forEach((panel) => {
+      const group = document.createElement("div");
+      group.className = "control-group";
+      const id = `outlook-horizon-${panel.replace("panel-", "")}`;
+      group.innerHTML = `<label for="${id}">Horizonte de perspectiva</label><select id="${id}" data-outlook-horizon="${panel}"><option value="1">Próximo mes</option><option value="2">Próximos 2 meses</option><option value="3" selected>Próximos 3 meses</option></select><small class="control-note">Solo cambia las proyecciones de esta vista.</small>`;
+      group.querySelector("select").addEventListener("change", (event) => {
+        state.outlookHorizons[panel] = Number(event.target.value);
+        renderStrategicOutlook(panel);
+        refreshCardScopes();
+        renderActiveChips();
+      });
+      document.getElementById(VIEW_META[panel].ctxId).appendChild(group);
     });
 
     // Cajón móvil con devolución de foco y cierre por teclado.
@@ -1259,6 +1366,7 @@
     state.forecastIndicator = "KPI-05";
     state.forecastHorizon = 3;
     state.forecastMethod = "auto";
+    Object.keys(state.outlookHorizons).forEach((panel) => { state.outlookHorizons[panel] = 3; });
 
     document.getElementById("filter-mes").value = "12";
     document.getElementById("filter-mes-range").value = "12";
@@ -1269,6 +1377,7 @@
     document.getElementById("filter-forecast-indicator").value = state.forecastIndicator;
     document.getElementById("filter-forecast-horizon").value = String(state.forecastHorizon);
     document.getElementById("filter-forecast-method").value = state.forecastMethod;
+    document.querySelectorAll("[data-outlook-horizon]").forEach((select) => { select.value = "3"; });
     syncPressed("#filter-dominio button", "domain", "Todos");
     syncPressed("#filter-estado-kpi button", "state", "Todos");
     syncPressed("#filter-proyecto-estado button", "pstate", "Todos");
@@ -1299,6 +1408,7 @@
     if (datos && state.damaSearch) chips.push({ label: `Búsqueda: ${state.damaSearch}`, clear: () => { state.damaSearch = ""; document.getElementById("search-dama").value = ""; renderDatosTables(); renderActiveChips(); } });
     if (state.tab === "panel-ia" && state.iaFilter !== "Todos") chips.push({ label: `IA: ${state.iaFilter}`, clear: () => { state.iaFilter = "Todos"; syncPressed("#filter-ia-riesgo button", "iarisk", "Todos"); renderIaTable(); renderActiveChips(); } });
     if (state.tab === "panel-decisiones" && state.decFoco !== "Todos") chips.push({ label: `Foco: ${state.decFoco}`, clear: () => { state.decFoco = "Todos"; document.getElementById("filter-dec-foco").value = "Todos"; renderDecisionesTable(); renderActiveChips(); } });
+    if (Object.hasOwn(state.outlookHorizons, state.tab) && state.outlookHorizons[state.tab] !== 3) chips.push({ label: `Perspectiva: ${state.outlookHorizons[state.tab]} mes(es)`, clear: () => { state.outlookHorizons[state.tab] = 3; document.querySelector(`[data-outlook-horizon="${state.tab}"]`).value = "3"; renderStrategicOutlook(state.tab); refreshCardScopes(); renderActiveChips(); } });
     if (state.tab === "panel-pronosticos") {
       [["forecastIndicator", "KPI-05", "filter-forecast-indicator", "Indicador"], ["forecastHorizon", 3, "filter-forecast-horizon", "Horizonte"], ["forecastMethod", "auto", "filter-forecast-method", "Método"]].forEach(([key, initial, id, label]) => {
         if (state[key] !== initial) chips.push({ label: `${label}: ${key === "forecastMethod" ? FORECAST_METHODS[state[key]] : state[key]}`, clear: () => { state[key] = initial; document.getElementById(id).value = String(initial); renderAll(); } });
@@ -1349,6 +1459,7 @@
     else if (state.tab === "panel-ia") renderIa();
     else if (state.tab === "panel-decisiones") renderDecisiones();
     else if (state.tab === "panel-pronosticos") renderPronosticos();
+    if (state.tab !== "panel-resumen" && state.tab !== "panel-pronosticos") renderStrategicOutlook(state.tab);
     refreshCardScopes();
   }
 
@@ -1606,6 +1717,7 @@
       div.querySelector(".link-btn").addEventListener("click", a.action);
       alertsEl.appendChild(div);
     }
+    renderStrategicOutlook("panel-resumen");
     refreshCardScopes();
   }
 
